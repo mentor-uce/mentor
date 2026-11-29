@@ -1,15 +1,18 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertBanner,
   AuthSplitLayout,
   Button,
   StatusBadge,
 } from '../../components';
+import { useAuth, useResendVerificationMutation } from '@/features/identity';
+import { useAppStore } from '@/store';
 
 export type VerificationCallbackStatus = 'success' | 'expired' | 'invalid';
 
 export interface VerifyEmailResultPageProps {
-  /** Navigation callback for SPA route transitions */
+  /** Optional navigation callback for standalone usage outside React Router */
   onNavigate?: (path: string) => void;
   /** Optional explicit callback status; defaults to `?status=` query parameter */
   status?: VerificationCallbackStatus;
@@ -18,36 +21,80 @@ export interface VerifyEmailResultPageProps {
 /**
  * VerifyEmailResultPage (`/verify-email/callback`)
  *
- * Handles the visual feedback states when a user returns from the
- * institutional email verification link:
- * - `success`: Renders a turquoise verification icon, "¡Correo institucional verificado!"
- *   heading, and primary button to enter the profile/dashboard.
- * - `expired` | `invalid`: Displays an error AlertBanner explaining that the token
- *   expired or is invalid, with a direct CTA to request a new verification email.
+ * Handles verification callback outcomes from `?status=success|expired|invalid` (MEN-28):
+ * - `success`: Refreshes active OIDC session if logged in, displays turquoise
+ *   confirmation state, and routes directly to `/dashboard` or `/login`.
+ * - `expired` / `invalid`: Displays token error state and allows direct resend via
+ *   `useResendVerificationMutation` when email is known, or redirects to `/verify-email`.
  */
 export const VerifyEmailResultPage: React.FC<VerifyEmailResultPageProps> = ({
   onNavigate,
   status: statusProp,
 }) => {
+  const routerNavigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { isAuthenticated, user, refreshSession } = useAuth();
+  const addNotification = useAppStore((state) => state.addNotification);
+  const resendMutation = useResendVerificationMutation();
+
+  const [resendSuccess, setResendSuccess] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
+
   const resolvedStatus: VerificationCallbackStatus = useMemo(() => {
     if (statusProp) return statusProp;
-    if (typeof window === 'undefined') return 'success';
-    const param = new URLSearchParams(window.location.search).get('status');
+    const param = searchParams.get('status')?.toLowerCase();
     if (param === 'expired' || param === 'invalid') return param;
     return 'success';
-  }, [statusProp]);
+  }, [statusProp, searchParams]);
 
-  const emailParam = useMemo(() => {
-    if (typeof window === 'undefined') return null;
-    return new URLSearchParams(window.location.search).get('email');
-  }, []);
+  const targetEmail = useMemo(() => {
+    return searchParams.get('email')?.trim() || user?.email || null;
+  }, [searchParams, user?.email]);
+
+  // Refresh in-memory session claims when verification succeeds for an active session
+  useEffect(() => {
+    if (resolvedStatus === 'success' && isAuthenticated) {
+      void refreshSession();
+    }
+  }, [resolvedStatus, isAuthenticated, refreshSession]);
 
   const navigateTo = (path: string) => {
     if (onNavigate) {
       onNavigate(path);
     } else {
-      window.location.assign(path);
+      routerNavigate(path);
     }
+  };
+
+  const handleRequestNewVerification = () => {
+    if (!targetEmail) {
+      navigateTo('/verify-email');
+      return;
+    }
+
+    setResendSuccess(false);
+    setResendError(null);
+
+    resendMutation.mutate(
+      { email: targetEmail },
+      {
+        onSuccess: () => {
+          setResendSuccess(true);
+          addNotification({
+            type: 'success',
+            title: 'Correo reenviado',
+            message: `Enviamos un nuevo enlace de verificación a ${targetEmail}.`,
+          });
+        },
+        onError: (err) => {
+          setResendError(
+            err.statusCode === 429
+              ? 'Demasiados intentos. Espera unos segundos antes de volver a solicitarlo.'
+              : err.message || 'No se pudo solicitar un nuevo correo de verificación.',
+          );
+        },
+      },
+    );
   };
 
   if (resolvedStatus === 'success') {
@@ -79,11 +126,10 @@ export const VerifyEmailResultPage: React.FC<VerifyEmailResultPageProps> = ({
               ¡Correo institucional verificado!
             </h1>
             <p className="font-sans text-sm leading-relaxed text-slate-600">
-              Tu pertenencia a la Universidad Central del Ecuador ha sido confirmada. Ya puedes acceder a tu perfil y reservar tutorías entre pares.
+              Tu pertenencia a la Universidad Central del Ecuador ha sido confirmada. Ya puedes acceder a Mentor y comenzar tus tutorías entre pares.
             </p>
           </div>
 
-          {/* Info summary card in hielo */}
           <div className="rounded-2xl bg-hielo p-4 border border-mentor-border text-left space-y-1">
             <span className="mentor-label block">ESTADO DE LA CUENTA</span>
             <p className="font-sans text-sm font-semibold text-turquesa-profundo">
@@ -97,19 +143,21 @@ export const VerifyEmailResultPage: React.FC<VerifyEmailResultPageProps> = ({
               variant="primary"
               size="lg"
               fullWidth
-              onClick={() => navigateTo('/profile')}
+              onClick={() => navigateTo(isAuthenticated ? '/dashboard' : '/login')}
             >
-              Ir a mi perfil / panel
+              {isAuthenticated ? 'Ir al panel principal' : 'Ir a iniciar sesión'}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="md"
-              fullWidth
-              onClick={() => navigateTo('/login')}
-            >
-              Volver a iniciar sesión
-            </Button>
+            {isAuthenticated && (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                fullWidth
+                onClick={() => navigateTo('/profile')}
+              >
+                Ver mi perfil
+              </Button>
+            )}
           </div>
         </div>
       </AuthSplitLayout>
@@ -133,7 +181,11 @@ export const VerifyEmailResultPage: React.FC<VerifyEmailResultPageProps> = ({
 
         <AlertBanner
           variant="error"
-          title={isExpired ? 'El enlace de verificación ha caducado' : 'Token de verificación inválido'}
+          title={
+            isExpired
+              ? 'El enlace de verificación ha caducado'
+              : 'Token de verificación inválido'
+          }
           message={
             isExpired
               ? 'Por seguridad, los enlaces de verificación expiran después de un tiempo límite. Solicita un nuevo correo para completar tu registro.'
@@ -141,21 +193,30 @@ export const VerifyEmailResultPage: React.FC<VerifyEmailResultPageProps> = ({
           }
         />
 
+        {resendSuccess && targetEmail && (
+          <AlertBanner
+            variant="success"
+            title="Nuevo enlace enviado"
+            message={`Revisa la bandeja de entrada de ${targetEmail}.`}
+          />
+        )}
+
+        {resendError && (
+          <AlertBanner variant="error" message={resendError} />
+        )}
+
         <div className="space-y-3 pt-1">
           <Button
             type="button"
             variant="primary"
             size="lg"
             fullWidth
-            onClick={() =>
-              navigateTo(
-                emailParam
-                  ? `/verify-email?email=${encodeURIComponent(emailParam)}`
-                  : '/verify-email',
-              )
-            }
+            isLoading={resendMutation.isPending}
+            onClick={handleRequestNewVerification}
           >
-            Solicitar nuevo correo de verificación
+            {resendMutation.isPending
+              ? 'Enviando nuevo enlace...'
+              : 'Solicitar nuevo correo de verificación'}
           </Button>
 
           <Button
@@ -163,9 +224,9 @@ export const VerifyEmailResultPage: React.FC<VerifyEmailResultPageProps> = ({
             variant="outline"
             size="md"
             fullWidth
-            onClick={() => navigateTo('/login')}
+            onClick={() => navigateTo(isAuthenticated ? '/dashboard' : '/login')}
           >
-            Volver al inicio de sesión
+            {isAuthenticated ? 'Ir al panel principal' : 'Volver al inicio de sesión'}
           </Button>
         </div>
       </div>

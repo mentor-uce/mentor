@@ -1,36 +1,45 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertBanner,
   AuthSplitLayout,
   Button,
   StatusBadge,
 } from '../../components';
+import { useAuth } from '@/features/identity';
 
 export interface UnauthorizedPageProps {
-  /** Navigation callback for SPA route transitions */
+  /** Optional navigation callback for standalone usage outside React Router */
   onNavigate?: (path: string) => void;
-  /** Safe fallback destination route */
+  /** Safe fallback destination route when unauthenticated */
   returnPath?: string;
 }
 
 /**
  * UnauthorizedPage (`/unauthorized`)
  *
- * Restricted access view displayed when an authenticated or unauthenticated user
- * attempts to open a protected route without the required role (e.g., STUDENT
- * trying to access `/admin`) or without completing `@uce.edu.ec` email verification.
+ * Clean 403 restricted-access view wired to `useAuth()` (MEN-28):
+ * - Displays the authenticated user's active role(s) (`STUDENT`, `TUTOR`, `ADMIN`)
+ * - Explains clearly why access to the requested module was denied
+ * - Offers direct safe navigation back to `/dashboard`, `/profile`, or `/login`
  */
 export const UnauthorizedPage: React.FC<UnauthorizedPageProps> = ({
   onNavigate,
   returnPath = '/login',
 }) => {
-  const handleSafeReturn = () => {
+  const routerNavigate = useNavigate();
+  const { isAuthenticated, user } = useAuth();
+
+  const navigateTo = (path: string) => {
     if (onNavigate) {
-      onNavigate(returnPath);
+      onNavigate(path);
     } else {
-      window.location.assign(returnPath);
+      routerNavigate(path);
     }
   };
+
+  const activeRolesLabel =
+    user && user.roles.length > 0 ? user.roles.join(' · ') : 'Sin rol asignado';
 
   return (
     <AuthSplitLayout
@@ -61,26 +70,69 @@ export const UnauthorizedPage: React.FC<UnauthorizedPageProps> = ({
             No tienes permisos para ver esta sección
           </h1>
           <p className="font-sans text-sm leading-relaxed text-slate-600">
-            Tu cuenta actual no cuenta con el rol o la verificación institucional requerida para acceder a este módulo.
+            Esta ruta requiere permisos específicos que tu cuenta actual no posee.
           </p>
         </div>
 
+        {/* Current User Role Card */}
+        {isAuthenticated && user && (
+          <div className="rounded-2xl bg-hielo p-4 border border-mentor-border text-left space-y-2">
+            <span className="mentor-label block">TU ROL ACTUAL EN MENTOR</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {user.roles.map((role) => (
+                <StatusBadge
+                  key={role}
+                  variant={role === 'ADMIN' ? 'confirmed' : 'info'}
+                >
+                  {role}
+                </StatusBadge>
+              ))}
+            </div>
+            <p className="font-sans text-xs text-slate-600">
+              Conectado como <strong>{user.email}</strong> ({activeRolesLabel}).
+            </p>
+          </div>
+        )}
+
         <AlertBanner
           variant="info"
-          message="Si necesitas impartir tutorías, recuerda verificar tu correo @uce.edu.ec y activar el Modo Tutor desde tu perfil."
+          message="Si necesitas impartir tutorías, verifica tu correo @uce.edu.ec y activa el Modo Tutor desde tu perfil para sumar el rol TUTOR."
           className="text-left"
         />
 
         <div className="space-y-3 pt-1">
-          <Button
-            type="button"
-            variant="primary"
-            size="lg"
-            fullWidth
-            onClick={handleSafeReturn}
-          >
-            Volver a un lugar seguro
-          </Button>
+          {isAuthenticated ? (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                fullWidth
+                onClick={() => navigateTo('/dashboard')}
+              >
+                Volver al panel principal (/dashboard)
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                fullWidth
+                onClick={() => navigateTo('/profile')}
+              >
+                Ir a Mi perfil (/profile)
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              fullWidth
+              onClick={() => navigateTo(returnPath)}
+            >
+              Ir a iniciar sesión
+            </Button>
+          )}
         </div>
       </div>
     </AuthSplitLayout>
