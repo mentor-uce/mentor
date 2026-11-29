@@ -1,9 +1,10 @@
 /**
  * Identity bounded-context feature module (Keycloak OIDC + PKCE authentication,
- * strictly in-memory token storage, Open Redirect validation, session state,
- * and AuthProvider context) (MEN-27 / MEN-28).
+ * strictly in-memory token storage, Open Redirect validation, typed API services,
+ * TanStack Query hooks, session state, and AuthProvider context) (MEN-27 / MEN-28).
  */
 export * from './services';
+export * from './hooks';
 export * from './utils';
 export * from './types/auth.types';
 export { useAuthStore } from './store/useAuthStore';
