@@ -10,6 +10,10 @@
  */
 import Container from '../atoms/Container.astro';
 import MentorLogo from '../atoms/MentorLogo.astro';
+import { getLoginUrl, getRegisterUrl } from '../../config/navigation';
+
+const loginUrl = getLoginUrl();
+const registerUrl = getRegisterUrl();
 
 const navLinks = [
   { href: '#top', label: 'Inicio' },
@@ -64,6 +68,22 @@ const legalLinks = [
               </li>
             ))
           }
+          <li>
+            <a
+              href={loginUrl}
+              class="hover:text-mentor-sky transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-mentor-sky rounded py-0.5 inline-block font-medium text-white"
+            >
+              Iniciar sesión
+            </a>
+          </li>
+          <li>
+            <a
+              href={registerUrl}
+              class="hover:text-mentor-sky transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-mentor-sky rounded py-0.5 inline-block font-medium text-mentor-turquoise"
+            >
+              Registrarme
+            </a>
+          </li>
         </ul>
       </div>
 
