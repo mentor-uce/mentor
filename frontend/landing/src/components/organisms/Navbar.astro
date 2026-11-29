@@ -14,6 +14,7 @@ import Container from '../atoms/Container.astro';
 import Icon from '../atoms/Icon.astro';
 import MentorLogo from '../atoms/MentorLogo.astro';
 import NavigationLink from '../molecules/NavigationLink.astro';
+import { APP_ROUTES } from '../../config/appRoutes';
 
 // Navigation links aligned with the landing page section IDs
 const navLinks = [
@@ -49,10 +50,10 @@ const navLinks = [
 
       <!-- Desktop Action Buttons -->
       <div class="hidden sm:flex items-center gap-3">
-        <Button href="#login" variant="ghost" size="sm" ariaLabel="Iniciar sesión en Mentor">
+        <Button href={APP_ROUTES.login} variant="ghost" size="sm" ariaLabel="Iniciar sesión en Mentor">
           Iniciar sesión
         </Button>
-        <Button href="#register" variant="primary" size="sm" ariaLabel="Registrarse en Mentor">
+        <Button href={APP_ROUTES.register} variant="primary" size="sm" ariaLabel="Registrarse en Mentor">
           Registrarme
         </Button>
       </div>
@@ -94,10 +95,10 @@ const navLinks = [
         ))}
       </nav>
       <div class="pt-4 border-t border-slate-100 flex flex-col gap-2 sm:hidden">
-        <Button href="#login" variant="outline" size="md" class="w-full">
+        <Button href={APP_ROUTES.login} variant="outline" size="md" class="w-full">
           Iniciar sesión
         </Button>
-        <Button href="#register" variant="primary" size="md" class="w-full">
+        <Button href={APP_ROUTES.register} variant="primary" size="md" class="w-full">
           Registrarme
         </Button>
       </div>

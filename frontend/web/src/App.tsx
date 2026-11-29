@@ -1,27 +1,64 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AlertBanner, AuthSplitLayout, Button } from './components';
+import { LoginPage } from './pages/auth/LoginPage';
+import { RegisterPage } from './pages/auth/RegisterPage';
+
+/**
+ * Lightweight SPA router using the browser History API.
+ * Supports `/login`, `/register`, `/verify-email`, and defaults `/` to `/login`.
+ */
 export default function App() {
-  return (
-    <div className="min-h-screen bg-hielo text-noche flex items-center justify-center p-6">
-      <div className="mentor-card max-w-md w-full p-8 space-y-4">
-        <span className="mentor-label block">Mentor Design System</span>
-        <h1 className="font-heading text-2xl font-bold text-noche">
-          Mentor Web Application
-        </h1>
-        <p className="font-sans text-sm text-slate-600 leading-relaxed">
-          Visual design tokens configured for the Mentor peer-tutoring platform
-          at Universidad Central del Ecuador.
-        </p>
-        <div className="flex flex-wrap gap-2 pt-2">
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-turquesa-soft text-turquesa-profundo">
-            Confirmada
-          </span>
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-cielo-soft text-noche">
-            Online
-          </span>
-        </div>
-        <button type="button" className="mentor-btn-primary w-full">
-          Ingresar como Estudiante
-        </button>
-      </div>
-    </div>
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/login',
   );
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentPath(window.location.pathname);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigate = useCallback((to: string) => {
+    const url = new URL(to, window.location.origin);
+    window.history.pushState({}, '', `${url.pathname}${url.search}`);
+    setCurrentPath(url.pathname);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  if (currentPath === '/register') {
+    return <RegisterPage onNavigate={navigate} />;
+  }
+
+  if (currentPath === '/verify-email') {
+    const registeredEmail =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('email')
+        : null;
+
+    return (
+      <AuthSplitLayout>
+        <div className="space-y-5 text-center">
+          <h1 className="font-heading text-2xl font-bold text-noche">
+            Verifica tu correo institucional
+          </h1>
+          <AlertBanner
+            variant="success"
+            title="Registro enviado"
+            message={
+              registeredEmail
+                ? `Enviamos un enlace de verificación a ${registeredEmail}. Revisa tu bandeja de entrada para activar tu cuenta.`
+                : 'Enviamos un enlace de verificación a tu correo @uce.edu.ec para activar tu cuenta.'
+            }
+          />
+          <Button variant="primary" fullWidth onClick={() => navigate('/login')}>
+            Ir a iniciar sesión
+          </Button>
+        </div>
+      </AuthSplitLayout>
+    );
+  }
+
+  return <LoginPage onNavigate={navigate} />;
 }

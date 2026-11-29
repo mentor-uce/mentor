@@ -8,6 +8,7 @@
 import Button from '../atoms/Button.astro';
 import Container from '../atoms/Container.astro';
 import Icon from '../atoms/Icon.astro';
+import { APP_ROUTES } from '../../config/appRoutes';
 ---
 
 <section id="register" class="py-16 md:py-24 bg-white border-t border-slate-100">
@@ -42,7 +43,7 @@ import Icon from '../atoms/Icon.astro';
 
         <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
           <Button
-            href="#register"
+            href={APP_ROUTES.register}
             variant="white"
             size="lg"
             class="w-full sm:w-auto text-mentor-night hover:bg-mentor-ice shadow-lg"
@@ -52,7 +53,7 @@ import Icon from '../atoms/Icon.astro';
           </Button>
 
           <Button
-            href="#login"
+            href={APP_ROUTES.login}
             variant="ghost"
             size="lg"
             class="w-full sm:w-auto text-white hover:text-white hover:bg-white/15"
