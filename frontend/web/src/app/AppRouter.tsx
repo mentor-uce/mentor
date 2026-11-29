@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthenticatedShellLayout, PublicAuthLayout } from '@/layouts';
+import { MicrofrontendHost } from '@/microfrontends';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { UnauthorizedPage } from '@/pages/auth/UnauthorizedPage';
@@ -32,8 +33,7 @@ const NotFoundView: React.FC = () => {
 };
 
 /**
- * Initial authenticated dashboard placeholder ready to host internal modules
- * and remote microfrontends (`mfe-tutoring`, `mfe-admin`).
+ * Initial authenticated dashboard overview linking to identity and microfrontend hosts.
  */
 const DashboardHomeView: React.FC = () => {
   const navigate = useNavigate();
@@ -49,30 +49,46 @@ const DashboardHomeView: React.FC = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 tablet:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 tablet:grid-cols-3 gap-6">
         <CardContainer variant="elevated" className="p-6 space-y-3">
-          <Badge variant="info">Módulo de Identidad</Badge>
+          <Badge variant="info">Identidad</Badge>
           <h2 className="font-heading text-lg font-bold text-noche">
             Mi perfil y Modo Tutor
           </h2>
           <p className="font-sans text-sm text-slate-600">
-            Administra tus datos académicos de la UCE y activa tu rol dual para impartir tutorías.
+            Administra tus datos de la UCE y activa tu rol dual.
           </p>
-          <Button variant="primary" onClick={() => navigate('/profile')}>
+          <Button variant="primary" size="sm" onClick={() => navigate('/profile')}>
             Ir a Mi perfil
           </Button>
         </CardContainer>
 
         <CardContainer variant="dark" className="p-6 space-y-3">
           <Badge variant="confirmed" showDot>
-            Microfrontends listos
+            mfe-tutoring
           </Badge>
           <h2 className="font-heading text-lg font-bold text-white">
-            Tutorías y Administración
+            Módulo de Tutorías
           </h2>
           <p className="font-sans text-sm text-slate-300">
-            Espacio preparado en el shell para montar los módulos remotos de tutorías y administración.
+            Punto de montaje federado para servicios, horarios y sesiones.
           </p>
+          <Button variant="outline" size="sm" onClick={() => navigate('/tutor')}>
+            Abrir /tutor
+          </Button>
+        </CardContainer>
+
+        <CardContainer variant="elevated" className="p-6 space-y-3">
+          <Badge variant="neutral">mfe-admin</Badge>
+          <h2 className="font-heading text-lg font-bold text-noche">
+            Panel Administrativo
+          </h2>
+          <p className="font-sans text-sm text-slate-600">
+            Punto de montaje federado para moderación, reportes y métricas.
+          </p>
+          <Button variant="outline" size="sm" onClick={() => navigate('/admin')}>
+            Abrir /admin
+          </Button>
         </CardContainer>
       </div>
     </div>
@@ -84,7 +100,7 @@ const DashboardHomeView: React.FC = () => {
  *
  * Declarative React Router v6+ route tree for the Mentor Web SPA (MEN-27):
  * - Public entry routes (`/login`, `/register`, `/verify-email`, `/verify-email/callback`, `/unauthorized`)
- * - Authenticated shell routes (`/dashboard`, `/profile`)
+ * - Authenticated shell routes (`/dashboard`, `/profile`, `/tutor/*`, `/admin/*`)
  * - Default redirect (`/` -> `/login`) and wildcard 404 fallback (`*`)
  */
 export const AppRouter: React.FC = () => {
@@ -111,10 +127,18 @@ export const AppRouter: React.FC = () => {
         <Route path="*" element={<NotFoundView />} />
       </Route>
 
-      {/* Authenticated Shell Routes */}
+      {/* Authenticated Shell Routes & Microfrontend Hosts */}
       <Route element={<AuthenticatedShellLayout />}>
         <Route path="/dashboard" element={<DashboardHomeView />} />
         <Route path="/profile" element={<ProfilePage onNavigate={navigate} />} />
+        <Route
+          path="/tutor/*"
+          element={<MicrofrontendHost remoteId="mfe-tutoring" />}
+        />
+        <Route
+          path="/admin/*"
+          element={<MicrofrontendHost remoteId="mfe-admin" />}
+        />
       </Route>
 
       {/* Default Controlled Redirect */}
