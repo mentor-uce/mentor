@@ -1,6 +1,6 @@
 /**
- * Identity bounded-context feature module (Keycloak OIDC authentication, UCE
- * registration, email verification, user profile, and dual-role Tutor Mode
- * activation) following DDD and Hexagonal Architecture boundaries (MEN-27).
+ * Identity bounded-context feature module (Keycloak OIDC + PKCE authentication,
+ * strictly in-memory token storage, UCE registration, email verification, user
+ * profile, and dual-role Tutor Mode activation) (MEN-27 / MEN-28).
  */
-export {};
+export * from './services';

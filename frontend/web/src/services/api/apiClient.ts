@@ -3,10 +3,14 @@ import { runtimeConfig } from '@/config';
 import { normalizeApiError } from './apiError';
 
 /**
- * Function returning the active in-memory OIDC access token (or null/undefined
- * when unauthenticated). Kept strictly in memory to prevent XSS token theft.
+ * Function returning the active in-memory OIDC access token (or a Promise
+ * resolving to it after automatic refresh). Kept strictly in memory to prevent XSS token theft.
  */
-export type AuthTokenProvider = () => string | null | undefined;
+export type AuthTokenProvider = () =>
+  | string
+  | null
+  | undefined
+  | Promise<string | null | undefined>;
 
 /**
  * Module-scoped in-memory token provider reference.
@@ -35,12 +39,13 @@ export const apiClient: AxiosInstance = axios.create({
 });
 
 /**
- * Request interceptor: reads the active access token from the in-memory provider
- * and injects `Authorization: Bearer <token>` when present.
+ * Request interceptor: invokes the in-memory token provider (supporting async
+ * pre-request token refresh such as `keycloak.updateToken(30)`) and injects
+ * `Authorization: Bearer <token>` when a valid token is available.
  */
 apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const token = authTokenProvider?.();
+  async (config: InternalAxiosRequestConfig) => {
+    const token = await authTokenProvider?.();
     if (token && token.trim().length > 0) {
       config.headers.set('Authorization', `Bearer ${token}`);
     }
