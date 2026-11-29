@@ -13,6 +13,7 @@ import Button from '../atoms/Button.astro';
 import Container from '../atoms/Container.astro';
 import Icon from '../atoms/Icon.astro';
 import MentorLogo from '../atoms/MentorLogo.astro';
+import { APP_ROUTES } from '../../config/appRoutes';
 ---
 
 <section id="top" class="relative overflow-hidden pt-12 pb-20 md:pt-20 md:pb-28 bg-gradient-to-b from-mentor-ice/60 via-white to-white">
@@ -53,7 +54,7 @@ import MentorLogo from '../atoms/MentorLogo.astro';
 
         <!-- CTA Actions -->
         <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 mb-10">
-          <Button href="#register" variant="primary" size="lg" class="w-full sm:w-auto shadow-md">
+          <Button href={APP_ROUTES.register} variant="primary" size="lg" class="w-full sm:w-auto shadow-md">
             <span>Registrarme con @uce.edu.ec</span>
             <Icon name="arrow-right" class="w-4 h-4 ml-1" />
           </Button>
