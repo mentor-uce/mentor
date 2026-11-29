@@ -4,14 +4,16 @@ import { RegisterPage } from './pages/auth/RegisterPage';
 import { UnauthorizedPage } from './pages/auth/UnauthorizedPage';
 import { VerifyEmailPendingPage } from './pages/auth/VerifyEmailPendingPage';
 import { VerifyEmailResultPage } from './pages/auth/VerifyEmailResultPage';
+import { ProfilePage } from './pages/profile/ProfilePage';
 
 /**
  * Lightweight SPA router using the browser History API.
- * Maps identity & access-control routes:
+ * Connects all identity and profile routes:
  * - `/login` (default)
  * - `/register`
  * - `/verify-email`
  * - `/verify-email/callback`
+ * - `/profile`
  * - `/unauthorized`
  */
 export default function App() {
@@ -29,7 +31,7 @@ export default function App() {
 
   const navigate = useCallback((to: string) => {
     const url = new URL(to, window.location.origin);
-    window.history.pushState({}, '', `${url.pathname}${url.search}`);
+    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`);
     setCurrentPath(url.pathname);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -41,6 +43,8 @@ export default function App() {
       return <VerifyEmailPendingPage onNavigate={navigate} />;
     case '/verify-email/callback':
       return <VerifyEmailResultPage onNavigate={navigate} />;
+    case '/profile':
+      return <ProfilePage onNavigate={navigate} />;
     case '/unauthorized':
       return <UnauthorizedPage onNavigate={navigate} />;
     case '/login':
