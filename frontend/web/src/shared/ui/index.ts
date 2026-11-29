@@ -1,5 +1,6 @@
 /**
- * Shared reusable UI primitives and design-system components (atoms and
- * molecules) decoupled from domain-specific business logic (MEN-27).
+ * Shared reusable UI primitives, Atomic Design atoms, and re-exported
+ * monorepo design tokens for the Mentor Web SPA (MEN-27).
  */
-export {};
+export * from './tokens';
+export * from './atoms';
