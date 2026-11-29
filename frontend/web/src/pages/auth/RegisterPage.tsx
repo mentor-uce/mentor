@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AlertBanner, AuthSplitLayout, Button, FormInput } from '../../components';
+import { useRegisterMutation } from '@/features/identity';
+import { ApiGatewayError } from '@/services/api';
+import { useAppStore } from '@/store';
 import { isValidPassword, isValidUceEmail } from '../../utils/validation';
 
 export interface RegisterPageProps {
-  /** Navigation callback for SPA route transitions (e.g., to /verify-email or /login) */
+  /** Optional navigation callback for standalone usage outside React Router */
   onNavigate?: (path: string) => void;
 }
 
@@ -16,34 +20,57 @@ interface RegisterErrors {
 }
 
 /**
- * RegisterPage
+ * Extracts a single readable string from a backend validation detail entry.
+ */
+function extractFieldMessage(value: string | string[] | undefined): string | undefined {
+  if (!value) return undefined;
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * RegisterPage (`/register`)
  *
- * Implements Student Registration inside `AuthSplitLayout`:
- * - Collects Full Name, Institutional Email (`@uce.edu.ec`), Career/Major, Password, and Confirmation
- * - Enforces real-time validation ensuring the email ends strictly in `@uce.edu.ec`
- * - Displays an informational banner clarifying that every new account starts with the
- *   `STUDENT` role (preventing privileged role self-assignment)
- * - Redirects to `/verify-email` upon valid submission
+ * Implements Student Registration inside `PublicAuthLayout` / `AuthSplitLayout`,
+ * connected to `POST /auth/register` via `useRegisterMutation` (MEN-28):
+ * - Enforces frontend validation (fullName >= 3, strict `@uce.edu.ec` email,
+ *   required career, password >= 8, and exact confirmation match)
+ * - Never renders any role selector (informs that all new accounts start as `STUDENT`)
+ * - Handles `isPending` loading, success toast + redirect to `/verify-email?email=...`,
+ *   and HTTP backend errors (409 Conflict, 400 Bad Request field errors, network errors)
  */
 export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
+  const routerNavigate = useNavigate();
+  const addNotification = useAppStore((state) => state.addNotification);
+  const registerMutation = useRegisterMutation();
+
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [career, setCareer] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState<RegisterErrors>({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [serverError, setServerError] = useState<string | undefined>();
 
-  /** Real-time validation for the mandatory @uce.edu.ec domain */
+  const navigateTo = (path: string) => {
+    if (onNavigate) {
+      onNavigate(path);
+    } else {
+      routerNavigate(path);
+    }
+  };
+
+  /** Real-time validation for the mandatory @uce.edu.ec domain (case-insensitive, trimmed) */
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setEmail(value);
+    setServerError(undefined);
 
+    const trimmed = value.trim();
     setErrors((prev) => ({
       ...prev,
       email:
-        value.trim().length > 0 && !isValidUceEmail(value)
-          ? 'El correo debe terminar exclusivamente en @uce.edu.ec.'
+        trimmed.length > 0 && !isValidUceEmail(trimmed)
+          ? 'Solo se permiten correos institucionales @uce.edu.ec (no se admiten @gmail.com, @hotmail.com, etc.).'
           : undefined,
     }));
   };
@@ -52,6 +79,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
   const handleConfirmPasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setConfirmPassword(value);
+    setServerError(undefined);
 
     setErrors((prev) => ({
       ...prev,
@@ -62,49 +90,105 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
     }));
   };
 
+  const handleBackendError = (error: ApiGatewayError) => {
+    if (error.statusCode === 409) {
+      const conflictMsg =
+        'Este correo institucional ya está registrado en Mentor. Inicia sesión o verifica tu bandeja.';
+      setServerError(conflictMsg);
+      setErrors((prev) => ({
+        ...prev,
+        email: 'Este correo @uce.edu.ec ya se encuentra registrado.',
+      }));
+      return;
+    }
+
+    if (error.statusCode === 400 || error.statusCode === 422) {
+      const details = error.validationDetails;
+      if (details) {
+        setErrors((prev) => ({
+          ...prev,
+          fullName: extractFieldMessage(details.fullName) ?? prev.fullName,
+          email: extractFieldMessage(details.email) ?? prev.email,
+          career: extractFieldMessage(details.career) ?? prev.career,
+          password: extractFieldMessage(details.password) ?? prev.password,
+        }));
+      }
+      setServerError(
+        error.message || 'Revisa los datos ingresados e inténtalo nuevamente.',
+      );
+      return;
+    }
+
+    if (error.isNetworkError) {
+      setServerError(
+        'No se pudo conectar con el servidor. Verifica tu conexión e inténtalo nuevamente.',
+      );
+      return;
+    }
+
+    setServerError(
+      error.message || 'Ocurrió un error inesperado al crear tu cuenta.',
+    );
+  };
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setServerError(undefined);
+
+    const trimmedName = fullName.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    const trimmedCareer = career.trim();
 
     const nextErrors: RegisterErrors = {};
 
-    if (fullName.trim().length < 3) {
-      nextErrors.fullName = 'Ingresa tu nombre completo.';
+    if (trimmedName.length < 3) {
+      nextErrors.fullName = 'El nombre completo debe tener al menos 3 caracteres.';
     }
-    if (!isValidUceEmail(email)) {
-      nextErrors.email = 'Solo se permiten correos institucionales @uce.edu.ec.';
+    if (!normalizedEmail || !isValidUceEmail(normalizedEmail)) {
+      nextErrors.email =
+        'El correo es obligatorio y debe terminar exclusivamente en @uce.edu.ec.';
     }
-    if (career.trim().length < 3) {
-      nextErrors.career = 'Indica tu carrera en la UCE.';
+    if (trimmedCareer.length < 2) {
+      nextErrors.career = 'La carrera es obligatoria.';
     }
     if (!isValidPassword(password)) {
       nextErrors.password = 'La contraseña debe tener al menos 8 caracteres.';
     }
     if (confirmPassword !== password || confirmPassword.length === 0) {
-      nextErrors.confirmPassword = 'Las contraseñas deben coincidir.';
+      nextErrors.confirmPassword = 'Las contraseñas deben coincidir exactamente.';
     }
 
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) return;
 
-    // Submit registration and redirect to email verification flow
-    setIsLoading(true);
-    window.setTimeout(() => {
-      setIsLoading(false);
-      const targetPath = `/verify-email?email=${encodeURIComponent(email.trim())}`;
-      if (onNavigate) {
-        onNavigate(targetPath);
-      } else {
-        window.location.assign(targetPath);
-      }
-    }, 700);
+    registerMutation.mutate(
+      {
+        fullName: trimmedName,
+        email: normalizedEmail,
+        career: trimmedCareer,
+        password,
+      },
+      {
+        onSuccess: (response) => {
+          const targetEmail = response.email || normalizedEmail;
+          addNotification({
+            type: 'success',
+            title: 'Registro exitoso',
+            message: `Enviamos un enlace de verificación a ${targetEmail}.`,
+          });
+          navigateTo(`/verify-email?email=${encodeURIComponent(targetEmail)}`);
+        },
+        onError: handleBackendError,
+      },
+    );
   };
 
   const handleLoginNavigation = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (onNavigate) {
-      e.preventDefault();
-      onNavigate('/login');
-    }
+    e.preventDefault();
+    navigateTo('/login');
   };
+
+  const isPending = registerMutation.isPending;
 
   return (
     <AuthSplitLayout
@@ -129,6 +213,15 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
           message="Toda cuenta nueva inicia automáticamente con el rol STUDENT. Una vez verificado tu correo, podrás activar el Modo Tutor desde tu perfil."
         />
 
+        {/* Backend Error Feedback Banner */}
+        {serverError && (
+          <AlertBanner
+            variant="error"
+            title="No se pudo completar el registro"
+            message={serverError}
+          />
+        )}
+
         {/* Student Registration Form */}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <FormInput
@@ -140,10 +233,11 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
             value={fullName}
             onChange={(e) => {
               setFullName(e.target.value);
+              setServerError(undefined);
               if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: undefined }));
             }}
             error={errors.fullName}
-            disabled={isLoading}
+            disabled={isPending}
             required
           />
 
@@ -157,7 +251,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
             onChange={handleEmailChange}
             error={errors.email}
             helperText="Exclusivo para estudiantes activos con dominio @uce.edu.ec"
-            disabled={isLoading}
+            disabled={isPending}
             required
           />
 
@@ -169,10 +263,11 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
             value={career}
             onChange={(e) => {
               setCareer(e.target.value);
+              setServerError(undefined);
               if (errors.career) setErrors((prev) => ({ ...prev, career: undefined }));
             }}
             error={errors.career}
-            disabled={isLoading}
+            disabled={isPending}
             required
           />
 
@@ -185,10 +280,11 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
+              setServerError(undefined);
               if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
             }}
             error={errors.password}
-            disabled={isLoading}
+            disabled={isPending}
             required
           />
 
@@ -201,7 +297,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
             value={confirmPassword}
             onChange={handleConfirmPasswordChange}
             error={errors.confirmPassword}
-            disabled={isLoading}
+            disabled={isPending}
             required
           />
 
@@ -211,9 +307,9 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
               variant="primary"
               size="lg"
               fullWidth
-              isLoading={isLoading}
+              isLoading={isPending}
             >
-              {isLoading ? 'Creando cuenta...' : 'Registrarme como Estudiante'}
+              {isPending ? 'Creando cuenta...' : 'Registrarme como Estudiante'}
             </Button>
           </div>
         </form>
