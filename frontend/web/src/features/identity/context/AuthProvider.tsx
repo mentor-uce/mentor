@@ -137,9 +137,13 @@ async function loadAuthenticatedProfile(): Promise<AuthenticatedUser> {
       activeRole,
     };
   } catch (error) {
-    // Allow local UI verification when backend API Gateway is not running,
-    // while surfacing explicit authorization failures (401/403).
-    if (error instanceof ApiGatewayError && !error.isNetworkError) {
+    // Only surface explicit authentication/authorization rejections (401/403);
+    // fall back to Keycloak JWT claims if the backend `/users/me` endpoint
+    // is offline or not yet implemented (404) in the current environment.
+    if (
+      error instanceof ApiGatewayError &&
+      (error.statusCode === 401 || error.statusCode === 403)
+    ) {
       throw error;
     }
     return fallbackUser;
