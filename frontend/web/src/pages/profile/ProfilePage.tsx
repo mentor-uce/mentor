@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertBanner,
   Button,
@@ -7,13 +8,20 @@ import {
   FormInput,
   StatusBadge,
 } from '../../components';
-
-export type UserRole = 'STUDENT' | 'TUTOR';
+import {
+  useActivateTutorRoleMutation,
+  useAuth,
+  useCurrentUserQuery,
+  UserRole,
+  useUpdateProfileMutation,
+} from '@/features/identity';
+import { Spinner } from '@/shared/ui';
+import { useAppStore } from '@/store';
 
 export interface ProfilePageProps {
-  /** Navigation callback for SPA route transitions */
+  /** Optional navigation callback for standalone usage outside React Router */
   onNavigate?: (path: string) => void;
-  /** Optional initial verification state override; defaults to `?verified=false` check */
+  /** Optional initial verification state override for standalone previews */
   initialEmailVerified?: boolean;
 }
 
@@ -34,58 +42,80 @@ function getInitials(name: string): string {
 /**
  * ProfilePage (`/profile`)
  *
- * Implements the authenticated User Profile and Dual-Role Tutor Mode Activation
- * inside `DashboardLayout`, matching Mentor's Figma dashboard aesthetic:
- * - Personal Information card: editable full name & career, read-only `@uce.edu.ec`
- *   institutional email with verification badge, active role pills (`STUDENT` / `TUTOR`),
- *   and a "Guardar cambios" button with async loading and success feedback.
- * - Tutor Mode Activation module:
- *   - Locked state when institutional email is not yet verified.
- *   - Featured `noche` + gradient card (matching Figma's "Próxima tutoría" card)
- *     when verified and currently `STUDENT` only.
- *   - Accessible confirmation modal explicitly stating dual-role preservation
- *     (`STUDENT` + `TUTOR`), unlocking immediate Tutor Panel access upon confirmation.
+ * Connected to real Identity API endpoints via TanStack Query and `useAuth()` (MEN-28):
+ * - Initial load (`GET /users/me` via `useCurrentUserQuery`): displays `Spinner` while
+ *   fetching, initials avatar, editable name/career, read-only `@uce.edu.ec` email,
+ *   verification status badge, and active role pills (`STUDENT`, `TUTOR`).
+ * - Profile editing (`PUT /users/me` via `useUpdateProfileMutation`): syncs `useAuthStore`,
+ *   displays a success toast notification on save or an `AlertBanner` on API failure.
+ * - Dual-role Tutor Mode Activation (`POST /users/me/tutor-role` via `useActivateTutorRoleMutation`):
+ *   - Locked when `emailVerified === false`.
+ *   - Confirmation modal explicitly stating `STUDENT` role preservation + `TUTOR` addition.
+ *   - Refreshes Keycloak OIDC token (`updateToken(-1)`), updates in-memory roles,
+ *     and enables direct access to `/tutor`.
  */
 export const ProfilePage: React.FC<ProfilePageProps> = ({
   onNavigate,
   initialEmailVerified,
 }) => {
-  const isEmailVerified = useMemo(() => {
-    if (typeof initialEmailVerified === 'boolean') return initialEmailVerified;
-    if (typeof window === 'undefined') return true;
-    return new URLSearchParams(window.location.search).get('verified') !== 'false';
-  }, [initialEmailVerified]);
+  const routerNavigate = useNavigate();
+  const { user: authUser, isAuthenticated, logout } = useAuth();
+  const addNotification = useAppStore((state) => state.addNotification);
 
-  const [fullName, setFullName] = useState('Ana Lucía Torres');
-  const [career, setCareer] = useState('Ingeniería en Ciencias de la Computación');
-  const institutionalEmail = 'ana.torres@uce.edu.ec';
+  const profileQuery = useCurrentUserQuery(isAuthenticated);
+  const updateProfileMutation = useUpdateProfileMutation();
+  const activateTutorMutation = useActivateTutorRoleMutation();
 
-  const [roles, setRoles] = useState<UserRole[]>(['STUDENT']);
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const [profileSaved, setProfileSaved] = useState(false);
+  const resolvedProfile = profileQuery.data;
+  const isEmailVerified =
+    initialEmailVerified ??
+    resolvedProfile?.emailVerified ??
+    authUser?.emailVerified ??
+    false;
+
+  const institutionalEmail =
+    resolvedProfile?.email ?? authUser?.email ?? 'usuario@uce.edu.ec';
+
+  const activeRoles: UserRole[] =
+    resolvedProfile?.roles ?? authUser?.roles ?? ['STUDENT'];
+
+  const [fullName, setFullName] = useState(
+    resolvedProfile?.fullName ?? authUser?.fullName ?? 'Estudiante UCE',
+  );
+  const [career, setCareer] = useState(
+    resolvedProfile?.career ?? authUser?.career ?? 'Universidad Central del Ecuador',
+  );
   const [profileError, setProfileError] = useState<string | undefined>();
-
-  // Tutor Mode confirmation modal state
+  const [tutorError, setTutorError] = useState<string | undefined>();
   const [isTutorModalOpen, setIsTutorModalOpen] = useState(false);
-  const [isActivatingTutor, setIsActivatingTutor] = useState(false);
   const [tutorActivatedBanner, setTutorActivatedBanner] = useState(false);
 
-  const isTutorActive = roles.includes('TUTOR');
+  // Sync local form fields whenever fresh profile data arrives from GET /users/me
+  useEffect(() => {
+    if (resolvedProfile) {
+      setFullName(resolvedProfile.fullName);
+      setCareer(resolvedProfile.career);
+    } else if (authUser) {
+      setFullName(authUser.fullName);
+      setCareer(authUser.career);
+    }
+  }, [resolvedProfile, authUser]);
+
+  const isTutorActive = activeRoles.includes('TUTOR');
 
   const navigateTo = (path: string) => {
     if (onNavigate) {
       onNavigate(path);
     } else {
-      window.location.assign(path);
+      routerNavigate(path);
     }
   };
 
-  // Sidebar navigation items adapted to active roles
   const navItems: DashboardNavItem[] = [
     {
       id: 'home',
       label: 'Inicio',
-      href: '/profile',
+      href: '/dashboard',
       icon: (
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -109,7 +139,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           {
             id: 'tutor-panel',
             label: 'Panel de Tutor',
-            href: '/profile#tutor',
+            href: '/tutor',
             icon: (
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
@@ -123,30 +153,80 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
   const handleSaveProfile = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setProfileSaved(false);
     setProfileError(undefined);
 
-    if (fullName.trim().length < 3 || career.trim().length < 3) {
-      setProfileError('El nombre completo y la carrera deben tener al menos 3 caracteres.');
+    const trimmedName = fullName.trim();
+    const trimmedCareer = career.trim();
+
+    if (trimmedName.length < 3 || trimmedCareer.length < 2) {
+      setProfileError('El nombre completo (mín. 3 caracteres) y la carrera son obligatorios.');
       return;
     }
 
-    setIsSavingProfile(true);
-    window.setTimeout(() => {
-      setIsSavingProfile(false);
-      setProfileSaved(true);
-    }, 700);
+    updateProfileMutation.mutate(
+      { fullName: trimmedName, career: trimmedCareer },
+      {
+        onSuccess: () => {
+          addNotification({
+            type: 'success',
+            title: 'Perfil actualizado',
+            message: 'Tus datos personales y académicos se guardaron correctamente.',
+          });
+        },
+        onError: (error) => {
+          setProfileError(
+            error.message || 'No se pudieron guardar los cambios del perfil.',
+          );
+        },
+      },
+    );
   };
 
   const handleConfirmTutorActivation = () => {
-    setIsActivatingTutor(true);
-    window.setTimeout(() => {
-      setIsActivatingTutor(false);
-      setIsTutorModalOpen(false);
-      setRoles((prev) => (prev.includes('TUTOR') ? prev : [...prev, 'TUTOR']));
-      setTutorActivatedBanner(true);
-    }, 800);
+    setTutorError(undefined);
+    activateTutorMutation.mutate(undefined, {
+      onSuccess: (response) => {
+        setIsTutorModalOpen(false);
+        setTutorActivatedBanner(true);
+        addNotification({
+          type: 'success',
+          title: 'Modo Tutor activado',
+          message:
+            response.message ||
+            'Conservas tu rol STUDENT y ahora también tienes el rol TUTOR.',
+        });
+      },
+      onError: (error) => {
+        setIsTutorModalOpen(false);
+        setTutorError(
+          error.message || 'No se pudo activar el Modo Tutor en este momento.',
+        );
+      },
+    });
   };
+
+  if (profileQuery.isLoading) {
+    return (
+      <DashboardLayout
+        navItems={navItems}
+        activeItemId="profile"
+        user={{
+          name: fullName,
+          role: activeRoles.join(' · '),
+          career,
+        }}
+        onLogout={() => void logout()}
+        onNavigate={(item) => navigateTo(item.href)}
+      >
+        <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
+          <Spinner size="lg" label="Cargando perfil institucional..." />
+          <p className="font-sans text-sm text-slate-600">
+            Cargando tu perfil institucional...
+          </p>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout
@@ -154,10 +234,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       activeItemId="profile"
       user={{
         name: fullName,
-        role: isTutorActive ? 'Estudiante · Tutor' : 'Estudiante',
+        role: activeRoles.join(' · '),
         career,
       }}
-      onLogout={() => navigateTo('/login')}
+      onLogout={() => void logout()}
       onNavigate={(item) => navigateTo(item.href)}
     >
       <div className="mx-auto max-w-5xl space-y-6">
@@ -171,26 +251,30 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </p>
         </header>
 
-        {/* Success Feedback Banners */}
-        {profileSaved && (
+        {/* Backend Load Warning if GET /users/me failed */}
+        {profileQuery.isError && (
           <AlertBanner
-            variant="success"
-            title="Perfil actualizado"
-            message="Tus datos personales y académicos se guardaron correctamente."
+            variant="warning"
+            title="Sincronización parcial"
+            message={
+              profileQuery.error.message ||
+              'Mostrando información de tu sesión local mientras se restablece la conexión con el servidor.'
+            }
           />
         )}
 
+        {/* Tutor Activation Success Banner */}
         {tutorActivatedBanner && (
           <AlertBanner
             variant="success"
             title="¡Modo Tutor activado!"
-            message="Ahora cuentas con los roles STUDENT y TUTOR. Puedes publicar servicios y definir tus horarios desde el Panel de Tutor."
+            message="Conservas tu rol STUDENT y ahora cuentas con el rol TUTOR. Ya puedes acceder al Panel de Tutor."
             action={
               <Button
                 type="button"
                 variant="primary"
                 size="sm"
-                onClick={() => navigateTo('/profile#tutor')}
+                onClick={() => navigateTo('/tutor')}
               >
                 Ir al Panel de Tutor
               </Button>
@@ -198,10 +282,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           />
         )}
 
+        {tutorError && (
+          <AlertBanner
+            variant="error"
+            title="Error al activar Modo Tutor"
+            message={tutorError}
+          />
+        )}
+
         <div className="grid grid-cols-1 desktop:grid-cols-12 gap-6">
           {/* Left Column (7/12): Personal Information Card */}
           <section className="desktop:col-span-7 mentor-card p-6 tablet:p-8 space-y-6">
-            {/* Avatar & Identity Summary */}
             <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-mentor-border">
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-soft font-heading text-lg font-bold text-indigo">
@@ -217,14 +308,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </div>
               </div>
 
-              {/* Active Role Badges */}
+              {/* Active Role Pills */}
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge variant="info">STUDENT</StatusBadge>
-                {isTutorActive && (
-                  <StatusBadge variant="confirmed" showDot>
-                    TUTOR
+                {activeRoles.map((role) => (
+                  <StatusBadge
+                    key={role}
+                    variant={role === 'TUTOR' ? 'confirmed' : 'info'}
+                    showDot={role === 'TUTOR'}
+                  >
+                    {role}
                   </StatusBadge>
-                )}
+                ))}
               </div>
             </div>
 
@@ -232,7 +326,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               <AlertBanner variant="error" message={profileError} />
             )}
 
-            {/* Editable Profile Form */}
+            {/* Editable Profile Form (PUT /users/me) */}
             <form onSubmit={handleSaveProfile} noValidate className="space-y-4">
               <FormInput
                 label="NOMBRE COMPLETO"
@@ -241,9 +335,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 value={fullName}
                 onChange={(e) => {
                   setFullName(e.target.value);
-                  setProfileSaved(false);
+                  setProfileError(undefined);
                 }}
-                disabled={isSavingProfile}
+                disabled={updateProfileMutation.isPending}
                 required
               />
 
@@ -254,9 +348,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 value={career}
                 onChange={(e) => {
                   setCareer(e.target.value);
-                  setProfileSaved(false);
+                  setProfileError(undefined);
                 }}
-                disabled={isSavingProfile}
+                disabled={updateProfileMutation.isPending}
                 required
               />
 
@@ -284,9 +378,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   type="submit"
                   variant="primary"
                   size="md"
-                  isLoading={isSavingProfile}
+                  isLoading={updateProfileMutation.isPending}
                 >
-                  {isSavingProfile ? 'Guardando...' : 'Guardar cambios'}
+                  {updateProfileMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
                 </Button>
               </div>
             </form>
@@ -311,12 +405,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   message="Verifica tu correo institucional @uce.edu.ec para activar el Modo Tutor."
                 />
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  fullWidth
-                  disabled
-                >
+                <Button type="button" variant="outline" fullWidth disabled>
                   Activar Modo Tutor
                 </Button>
 
@@ -337,7 +426,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             ) : !isTutorActive ? (
               /* Eligible State: Verified Student Ready for Dual Role */
               <div className="relative overflow-hidden rounded-2xl bg-noche p-6 text-white shadow-card">
-                {/* Gradient accent bar matching Figma featured card */}
                 <div
                   className="absolute inset-x-0 top-0 h-1.5 bg-gradient-cinta"
                   aria-hidden="true"
@@ -402,9 +490,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   type="button"
                   variant="primary"
                   fullWidth
-                  onClick={() => navigateTo('/profile#tutor')}
+                  onClick={() => navigateTo('/tutor')}
                 >
-                  Abrir Panel de Tutor
+                  Abrir Panel de Tutor (/tutor)
                 </Button>
               </div>
             )}
@@ -450,7 +538,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 type="button"
                 variant="outline"
                 fullWidth
-                disabled={isActivatingTutor}
+                disabled={activateTutorMutation.isPending}
                 onClick={() => setIsTutorModalOpen(false)}
               >
                 Cancelar
@@ -459,10 +547,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 type="button"
                 variant="primary"
                 fullWidth
-                isLoading={isActivatingTutor}
+                isLoading={activateTutorMutation.isPending}
                 onClick={handleConfirmTutorActivation}
               >
-                {isActivatingTutor ? 'Activando...' : 'Confirmar y activar'}
+                {activateTutorMutation.isPending
+                  ? 'Activando...'
+                  : 'Confirmar y activar'}
               </Button>
             </div>
           </div>
