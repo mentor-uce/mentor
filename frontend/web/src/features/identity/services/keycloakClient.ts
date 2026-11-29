@@ -11,6 +11,11 @@ export const KEYCLOAK_INIT_OPTIONS: Readonly<KeycloakInitOptions> = Object.freez
   pkceMethod: 'S256',
   checkLoginIframe: false,
   onLoad: 'check-sso',
+  silentCheckSsoRedirectUri:
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/silent-check-sso.html`
+      : undefined,
+  silentCheckSsoFallback: false,
 });
 
 /**
