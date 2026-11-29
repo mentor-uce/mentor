@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-noche: #0B1120;
+    --color-hielo: #EDF5F8;
+    --color-indigo: #5B5CE6;
+    --color-turquesa: #2DD4BF;
+    --color-turquesa-profundo: #0D9488;
+    --color-cielo: #38BDF8;
+    --color-surface: #FFFFFF;
+  }
+
+  html {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--color-noche);
+    background-color: var(--color-hielo);
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+    font-weight: 700;
+    color: var(--color-noche);
+  }
+
+  button,
+  [role='button'] {
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 600;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-cielo);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Uppercase labels with wide tracking as seen in Figma cards and forms */
+  .mentor-label {
+    @apply font-sans text-[11px] font-semibold uppercase tracking-label text-slate-500;
+  }
+
+  /* Primary surface card */
+  .mentor-card {
+    @apply bg-white rounded-card shadow-card border border-mentor-border;
+  }
+
+  /* Primary Indigo button */
+  .mentor-btn-primary {
+    @apply inline-flex items-center justify-center rounded-btn bg-indigo px-4 py-2.5 font-sans text-sm font-semibold text-white transition-colors hover:bg-indigo-hover focus-visible:ring-2 focus-visible:ring-cielo;
+  }
+
+  /* Secondary outline Indigo button */
+  .mentor-btn-outline {
+    @apply inline-flex items-center justify-center rounded-btn border border-indigo/30 bg-white px-4 py-2.5 font-sans text-sm font-semibold text-indigo transition-colors hover:bg-indigo-soft focus-visible:ring-2 focus-visible:ring-cielo;
+  }
+}
