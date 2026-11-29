@@ -8,15 +8,22 @@ export interface TopNavbarProps {
   title?: string;
   /** Optional quick-action elements (search bar, notification bell, role badge) */
   actions?: React.ReactNode;
+  /** Optional logout callback connected to `useAuth().logout()` */
+  onLogout?: () => void;
 }
 
 /**
  * TopNavbar (Organism)
  *
  * Internal authenticated header providing a mobile hamburger toggle connected
- * to `useAppStore.toggleSidebar` and a flexible quick-actions slot (MEN-27).
+ * to `useAppStore.toggleSidebar`, a quick-actions slot, and an optional
+ * "Cerrar sesión" action wired to Keycloak OIDC logout (MEN-27 / MEN-28).
  */
-export const TopNavbar: React.FC<TopNavbarProps> = ({ title, actions }) => {
+export const TopNavbar: React.FC<TopNavbarProps> = ({
+  title,
+  actions,
+  onLogout,
+}) => {
   const isMobileSidebarOpen = useAppStore((state) => state.isMobileSidebarOpen);
   const toggleSidebar = useAppStore((state) => state.toggleSidebar);
 
@@ -57,7 +64,23 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ title, actions }) => {
         )}
       </div>
 
-      {actions && <div className="flex items-center gap-3">{actions}</div>}
+      <div className="flex items-center gap-3">
+        {actions}
+        {onLogout && (
+          <button
+            type="button"
+            onClick={onLogout}
+            className="inline-flex items-center gap-1.5 rounded-btn border border-mentor-border px-3 py-1.5 font-sans text-xs font-semibold text-noche transition-colors hover:bg-hielo focus:outline-none focus-visible:ring-2 focus-visible:ring-cielo"
+          >
+            <Icon size={14}>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </Icon>
+            <span>Cerrar sesión</span>
+          </button>
+        )}
+      </div>
     </header>
   );
 };

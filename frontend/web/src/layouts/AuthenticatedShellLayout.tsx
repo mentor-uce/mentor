@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/features/identity';
 import { Badge, Icon, SidebarNavigation, SidebarNavItem, TopNavbar } from '@/shared/ui';
 
 /**
@@ -16,12 +17,13 @@ export function useIsInsideAuthenticatedShell(): boolean {
  * AuthenticatedShellLayout
  *
  * Private application shell integrating `SidebarNavigation`, `TopNavbar`,
- * and React Router `<Outlet />` over the `hielo` (#EDF5F8) workspace (MEN-27).
- * Ready to host internal modules (`/dashboard`, `/profile`) and future microfrontends.
+ * and React Router `<Outlet />` over the `hielo` (#EDF5F8) workspace (MEN-27 / MEN-28).
+ * Connects both Sidebar and TopNavbar "Cerrar sesión" actions to `useAuth().logout()`.
  */
 export const AuthenticatedShellLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const navItems: SidebarNavItem[] = [
     {
@@ -52,6 +54,10 @@ export const AuthenticatedShellLayout: React.FC = () => {
     ? 'profile'
     : 'dashboard';
 
+  const handleLogout = () => {
+    void logout();
+  };
+
   return (
     <AuthenticatedShellContext.Provider value={true}>
       <div className="min-h-screen flex flex-col desktop:flex-row bg-hielo text-noche">
@@ -59,12 +65,12 @@ export const AuthenticatedShellLayout: React.FC = () => {
           items={navItems}
           activeItemId={activeItemId}
           user={{
-            name: 'Ana Lucía Torres',
-            role: 'Estudiante',
-            career: 'Computación',
+            name: user?.fullName ?? 'Estudiante UCE',
+            role: user?.roles.join(' · ') ?? 'STUDENT',
+            career: user?.career ?? 'Universidad Central del Ecuador',
           }}
           onNavigate={(item) => navigate(item.href)}
-          onLogout={() => navigate('/login')}
+          onLogout={handleLogout}
         />
 
         <div className="flex flex-1 min-w-0 flex-col">
@@ -72,9 +78,10 @@ export const AuthenticatedShellLayout: React.FC = () => {
             title={activeItemId === 'profile' ? 'Mi perfil' : 'Panel principal'}
             actions={
               <Badge variant="confirmed" showDot>
-                @uce.edu.ec
+                {user?.email ?? '@uce.edu.ec'}
               </Badge>
             }
+            onLogout={handleLogout}
           />
 
           <main className="flex-1 p-4 mobile-lg:p-6 tablet:p-8">
