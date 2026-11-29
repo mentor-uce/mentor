@@ -1,4 +1,5 @@
 import React from 'react';
+import { useIsInsidePublicAuthLayout } from '@/layouts/PublicAuthLayout';
 import { MentorLogo } from './MentorLogo';
 
 export interface AuthSplitLayoutProps {
@@ -25,6 +26,12 @@ export const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({
   headline = 'Aprende con compañeros verificados',
   subtitle = 'Reserva tutorías, paga de forma segura y libera el pago solo cuando la sesión termina.',
 }) => {
+  const isInsidePublicLayout = useIsInsidePublicAuthLayout();
+
+  if (isInsidePublicLayout) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="min-h-screen w-full flex flex-col desktop:grid desktop:grid-cols-12 bg-hielo">
       {/* Left Brand Panel (Desktop split) / Compact Header (Mobile & Tablet) */}

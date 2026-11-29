@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useIsInsideAuthenticatedShell } from '@/layouts/AuthenticatedShellLayout';
 import { MentorLogo } from './MentorLogo';
 
 export interface DashboardNavItem {
@@ -68,7 +69,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   onNavigate,
   children,
 }) => {
+  const isInsideShell = useIsInsideAuthenticatedShell();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  if (isInsideShell) {
+    return <>{children}</>;
+  }
 
   const handleNavClick = (item: DashboardNavItem) => {
     setIsMobileMenuOpen(false);
