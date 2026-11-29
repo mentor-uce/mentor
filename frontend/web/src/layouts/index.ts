@@ -1,5 +1,16 @@
 /**
- * Shared page shell layouts (public authentication split layout, authenticated
- * dashboard sidebar layout, and role-based wrappers) for the Mentor SPA (MEN-27).
+ * Shared page shell layouts (`PublicAuthLayout` and `AuthenticatedShellLayout`)
+ * for the Mentor Web SPA (MEN-27).
  */
-export {};
+export {
+  PublicAuthLayout,
+  PublicAuthLayoutContext,
+  useIsInsidePublicAuthLayout,
+} from './PublicAuthLayout';
+export type { PublicAuthLayoutProps } from './PublicAuthLayout';
+
+export {
+  AuthenticatedShellLayout,
+  AuthenticatedShellContext,
+  useIsInsideAuthenticatedShell,
+} from './AuthenticatedShellLayout';
