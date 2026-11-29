@@ -1,7 +1,12 @@
 /**
  * Identity bounded-context feature module (Keycloak OIDC + PKCE authentication,
- * strictly in-memory token storage, Open Redirect validation, UCE registration,
- * email verification, user profile, and dual-role Tutor Mode activation) (MEN-27 / MEN-28).
+ * strictly in-memory token storage, Open Redirect validation, session state,
+ * and AuthProvider context) (MEN-27 / MEN-28).
  */
 export * from './services';
 export * from './utils';
+export * from './types/auth.types';
+export { useAuthStore } from './store/useAuthStore';
+export type { AuthState } from './store/useAuthStore';
+export { AuthProvider, useAuth } from './context/AuthProvider';
+export type { AuthContextValue } from './context/AuthProvider';

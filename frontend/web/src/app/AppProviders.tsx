@@ -1,6 +1,7 @@
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
+import { AuthProvider } from '@/features/identity';
 import { NotificationType, useAppStore } from '@/store';
 import { queryClient } from './queryClient';
 
@@ -90,8 +91,10 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        {children}
-        <FloatingNotifications />
+        <AuthProvider>
+          {children}
+          <FloatingNotifications />
+        </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   );
