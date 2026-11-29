@@ -1,5 +1,7 @@
 /**
- * Application shell bootstrap, global providers (React Query, Router, Auth),
+ * Application shell bootstrap, global providers (React Query, Router, Notifications),
  * and root route composition for the Mentor Web SPA (MEN-27).
  */
-export {};
+export { AppProviders } from './AppProviders';
+export type { AppProvidersProps } from './AppProviders';
+export { queryClient } from './queryClient';
