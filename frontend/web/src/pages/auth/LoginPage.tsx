@@ -1,48 +1,113 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { AlertBanner, AuthSplitLayout, Button, FormInput } from '../../components';
+import { sanitizeRedirectPath, useAuth } from '@/features/identity';
 import { isValidUceEmail } from '../../utils/validation';
 
 export interface LoginPageProps {
   /** Navigation callback for SPA route transitions (e.g., to /register) */
   onNavigate?: (path: string) => void;
-  /** Optional initial expired-session state (e.g., from ?reason=session_expired) */
+  /** Optional initial expired-session state override */
   sessionExpired?: boolean;
 }
 
 /**
- * LoginPage
+ * Resolves a clear Spanish feedback message for Keycloak or session error codes.
+ */
+function resolveAuthErrorBanner(
+  reasonParam: string | null,
+  errorParam: string | null,
+  storeError: string | null,
+): { variant: 'warning' | 'error'; title: string; message: string } | null {
+  const code = (reasonParam || errorParam || '').toLowerCase();
+
+  if (code === 'session_expired') {
+    return {
+      variant: 'warning',
+      title: 'Sesión expirada',
+      message: 'Tu sesión ha expirado. Inicia sesión nuevamente.',
+    };
+  }
+
+  if (code === 'access_denied') {
+    return {
+      variant: 'error',
+      title: 'Acceso denegado',
+      message:
+        'Se denegó el acceso durante la autenticación institucional. Verifica tus permisos con tu cuenta @uce.edu.ec.',
+    };
+  }
+
+  if (code === 'auth_failed' || storeError) {
+    return {
+      variant: 'error',
+      title: 'Error de autenticación',
+      message: storeError || 'No se pudo completar la autenticación con Keycloak.',
+    };
+  }
+
+  return null;
+}
+
+/**
+ * LoginPage (`/login`)
  *
- * Implements the Mentor institutional login screen inside `AuthSplitLayout`
- * following the Figma identity design:
- * - Title "Iniciar sesión" & subtitle "Ingresa con tu correo institucional para continuar."
- * - Uppercase tracked fields for `CORREO INSTITUCIONAL` (`@uce.edu.ec`) and `CONTRASEÑA`
- * - Primary Indigo button aligned to the Keycloak OIDC authentication flow
- * - Visual feedback states for invalid credentials, expired sessions, and async loading
- * - Navigation link to `/register`
+ * Implements the Mentor institutional login screen inside `PublicAuthLayout` /
+ * `AuthSplitLayout`, connected to the real Keycloak OIDC + PKCE flow via `useAuth()` (MEN-28):
+ * - Automatically redirects already-authenticated users to the sanitized `?redirect=` target
+ * - Launches `login(safeRedirectTarget)` when clicking "Iniciar sesión con cuenta UCE"
+ * - Renders clear Spanish `AlertBanner` messages for `session_expired`, `auth_failed`,
+ *   and `access_denied` states
  */
 export const LoginPage: React.FC<LoginPageProps> = ({
   onNavigate,
   sessionExpired: initialSessionExpired,
 }) => {
-  // Detect expired session query parameter when redirected from protected routes
-  const hasExpiredQuery = useMemo(() => {
-    if (typeof initialSessionExpired === 'boolean') return initialSessionExpired;
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('reason') === 'session_expired';
-  }, [initialSessionExpired]);
+  const { isAuthenticated, status, errorMessage, login } = useAuth();
+  const [searchParams] = useSearchParams();
+
+  const safeRedirectTarget = useMemo(
+    () => sanitizeRedirectPath(searchParams.get('redirect'), '/dashboard'),
+    [searchParams],
+  );
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [emailError, setEmailError] = useState<string | undefined>();
-  const [passwordError, setPasswordError] = useState<string | undefined>();
-  const [authError, setAuthError] = useState<string | undefined>();
-  const [isSessionExpired, setIsSessionExpired] = useState<boolean>(hasExpiredQuery);
-  const [isLoading, setIsLoading] = useState(false);
+  const [localAuthError, setLocalAuthError] = useState<string | undefined>();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const reasonParam = initialSessionExpired
+    ? 'session_expired'
+    : searchParams.get('reason');
+  const errorParam = searchParams.get('error');
+
+  const bannerInfo = useMemo(
+    () =>
+      resolveAuthErrorBanner(
+        reasonParam,
+        errorParam,
+        status === 'error' ? errorMessage : null,
+      ),
+    [reasonParam, errorParam, status, errorMessage],
+  );
+
+  // Clean local loading state if component unmounts or Keycloak returns an error
+  useEffect(() => {
+    if (status === 'error') {
+      setIsSubmitting(false);
+    }
+  }, [status]);
+
+  // Redirect already-authenticated users to their sanitized destination
+  if (isAuthenticated) {
+    return <Navigate to={safeRedirectTarget} replace />;
+  }
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setEmail(value);
-    setAuthError(undefined);
+    setLocalAuthError(undefined);
 
     if (value.trim().length > 0 && !isValidUceEmail(value)) {
       setEmailError('Ingresa un correo institucional válido (@uce.edu.ec).');
@@ -51,44 +116,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     }
   };
 
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPassword(e.target.value);
-    setAuthError(undefined);
-    if (e.target.value.length > 0) {
-      setPasswordError(undefined);
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setAuthError(undefined);
-    setIsSessionExpired(false);
+    setLocalAuthError(undefined);
 
-    let hasValidationError = false;
-
-    if (!isValidUceEmail(email)) {
+    // Optional pre-check when user types an email in the institutional field
+    if (email.trim().length > 0 && !isValidUceEmail(email)) {
       setEmailError('Debes ingresar un correo institucional @uce.edu.ec.');
-      hasValidationError = true;
+      return;
     }
 
-    if (password.trim().length === 0) {
-      setPasswordError('Ingresa tu contraseña institucional.');
-      hasValidationError = true;
+    setIsSubmitting(true);
+    try {
+      await login(safeRedirectTarget);
+    } catch {
+      setIsSubmitting(false);
+      setLocalAuthError('No se pudo completar la autenticación con Keycloak.');
     }
-
-    if (hasValidationError) return;
-
-    // Simulate Keycloak OIDC institutional authentication handshake
-    setIsLoading(true);
-    window.setTimeout(() => {
-      setIsLoading(false);
-      // Demo guard: show credential error state if password is "error"
-      if (password === 'error') {
-        setAuthError(
-          'Las credenciales ingresadas no son válidas. Verifica tu correo @uce.edu.ec y contraseña.',
-        );
-      }
-    }, 900);
   };
 
   const handleRegisterNavigation = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -97,6 +141,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       onNavigate('/register');
     }
   };
+
+  const isLoading = isSubmitting || status === 'initializing';
 
   return (
     <AuthSplitLayout>
@@ -111,21 +157,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </p>
         </div>
 
-        {/* Expired Session Feedback State */}
-        {isSessionExpired && (
+        {/* Keycloak / Session Feedback Banner */}
+        {bannerInfo && (
           <AlertBanner
-            variant="warning"
-            title="Sesión expirada"
-            message="Tu sesión ha caducado por inactividad. Inicia sesión nuevamente con tu correo @uce.edu.ec."
+            variant={bannerInfo.variant}
+            title={bannerInfo.title}
+            message={bannerInfo.message}
           />
         )}
 
-        {/* Credential Error Feedback State */}
-        {authError && (
+        {/* Local OIDC Launch Error Banner */}
+        {localAuthError && (
           <AlertBanner
             variant="error"
             title="Error de autenticación"
-            message={authError}
+            message={localAuthError}
           />
         )}
 
@@ -140,8 +186,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             value={email}
             onChange={handleEmailChange}
             error={emailError}
-            disabled={isLoading}
-            required
+            disabled={isSubmitting}
           />
 
           <FormInput
@@ -151,10 +196,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             autoComplete="current-password"
             placeholder="••••••••••••"
             value={password}
-            onChange={handlePasswordChange}
-            error={passwordError}
-            disabled={isLoading}
-            required
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setLocalAuthError(undefined);
+            }}
+            disabled={isSubmitting}
           />
 
           <div className="pt-2">
@@ -165,7 +211,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               fullWidth
               isLoading={isLoading}
             >
-              {isLoading ? 'Conectando con Keycloak UCE...' : 'Iniciar sesión con cuenta UCE'}
+              {isLoading
+                ? 'Conectando con Keycloak UCE...'
+                : 'Iniciar sesión con cuenta UCE'}
             </Button>
           </div>
         </form>
