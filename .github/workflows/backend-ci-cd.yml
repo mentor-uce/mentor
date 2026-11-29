@@ -135,6 +135,16 @@ jobs:
             ${{ vars.DOCKERHUB_USERNAME }}/mentor-backend:${{ github.sha }}
             ${{ vars.DOCKERHUB_USERNAME }}/mentor-backend:qa
 
+      - name: Build and push the Keycloak image (realm baked in)
+        if: steps.cfg.outputs.configured == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: backend/docker/keycloak
+          push: true
+          tags: |
+            ${{ vars.DOCKERHUB_USERNAME }}/mentor-keycloak:${{ github.sha }}
+            ${{ vars.DOCKERHUB_USERNAME }}/mentor-keycloak:qa
+
   deploy-qa:
     name: Deploy to QA
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
