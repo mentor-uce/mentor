@@ -1,3 +1,4 @@
+import { socketIoRealtimeAdapter } from '@/adapters';
 import { apiClient, type UserProfileResponseDto } from '@/services/api';
 import { UserRole } from '../types/auth.types';
 import { keycloakClient } from './keycloakClient';
@@ -166,6 +167,7 @@ export async function activateTutorRole(): Promise<ActivateTutorRoleResponse> {
     try {
       await keycloakClient.updateToken(-1);
       syncTokensFromKeycloak();
+      await socketIoRealtimeAdapter.refreshAuth();
     } catch {
       // If forced token refresh fails, subsequent requests will re-evaluate session state.
     }

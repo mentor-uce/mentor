@@ -12,6 +12,10 @@ export interface RuntimeConfig {
   readonly apiBaseUrl: string;
   /** Alias of `apiBaseUrl` kept for existing consumers */
   readonly apiGatewayUrl: string;
+  /** Socket.IO server origin (e.g. `http://localhost:9092` or gateway origin) */
+  readonly socketOrigin: string;
+  /** Socket.IO Engine.IO handshake path (defaults to `/socket.io`) */
+  readonly socketPath: string;
   /** Remote Tutoring microfrontend (`mfe-tutoring`) URL */
   readonly mfeTutoringUrl: string;
   /** Remote Admin microfrontend (`mfe-admin`) URL */
@@ -59,6 +63,20 @@ function resolveUrl(
   return '';
 }
 
+function resolveSocketPath(
+  ...candidates: Array<string | undefined>
+): string {
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed) {
+      const normalized = trimmed.replace(/\/+$/, '');
+      if (!normalized) return '/socket.io';
+      return normalized.startsWith('/') ? normalized : `/${normalized}`;
+    }
+  }
+  return '/socket.io';
+}
+
 /**
  * Resolves `RuntimeConfig` from an explicit or global `window.__MENTOR_CONFIG__`
  * object, falling back to `VITE_*` environment variables and `/api/v1`.
@@ -91,6 +109,16 @@ export function resolveRuntimeConfig(
     ),
     apiBaseUrl: resolvedApiBaseUrl,
     apiGatewayUrl: resolvedApiBaseUrl,
+    socketOrigin: resolveUrl(
+      windowConfig.socketOrigin,
+      env.VITE_SOCKET_ORIGIN,
+      'http://localhost:9092',
+    ),
+    socketPath: resolveSocketPath(
+      windowConfig.socketPath,
+      env.VITE_SOCKET_PATH,
+      '/socket.io',
+    ),
     mfeTutoringUrl: resolveUrl(
       windowConfig.mfeTutoringUrl,
       env.VITE_MFE_TUTORING_URL,

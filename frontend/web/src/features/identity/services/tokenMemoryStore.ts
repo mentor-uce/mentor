@@ -1,3 +1,4 @@
+import { setRealtimeTokenProvider } from '@/adapters';
 import { runtimeConfig } from '@/config';
 import { setAuthTokenProvider } from '@/services/api';
 import { keycloakClient } from './keycloakClient';
@@ -169,6 +170,7 @@ export async function ensureFreshAccessToken(
  */
 export function bindInMemoryAuthTokenProvider(): void {
   setAuthTokenProvider(() => ensureFreshAccessToken(30));
+  setRealtimeTokenProvider(() => ensureFreshAccessToken(30));
 }
 
 // Automatically bind the in-memory token provider on module initialization

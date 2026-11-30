@@ -6,6 +6,7 @@ import React, {
   useMemo,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { socketIoRealtimeAdapter } from '@/adapters';
 import { runtimeConfig } from '@/config';
 import {
   apiClient,
@@ -181,10 +182,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!isMounted) return;
 
       if (!refreshedToken) {
+        socketIoRealtimeAdapter.disconnect();
         clearTokensInMemory();
         markSessionExpired();
         setActiveContext('public');
+        return;
       }
+
+      void socketIoRealtimeAdapter.refreshAuth();
     };
 
     keycloakClient.onTokenExpired = () => {
@@ -194,6 +199,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthFailureHandler((statusCode) => {
       if (!isMounted) return;
       if (statusCode === 401) {
+        socketIoRealtimeAdapter.disconnect();
         clearTokensInMemory();
         markSessionExpired();
         setActiveContext('public');
@@ -209,6 +215,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!isMounted) return;
 
         if (!authenticated) {
+          socketIoRealtimeAdapter.disconnect();
           clearTokensInMemory();
           clearSession();
           setActiveContext('public');
@@ -221,8 +228,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         setSession(profile);
         setActiveContext(mapRoleToAppContext(profile.activeRole));
+        void socketIoRealtimeAdapter.connect();
       } catch (err) {
         if (!isMounted) return;
+        socketIoRealtimeAdapter.disconnect();
         clearTokensInMemory();
         setActiveContext('public');
         if (err instanceof ApiGatewayError && err.statusCode === 401) {
@@ -260,6 +269,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const logout = useCallback(async () => {
+    socketIoRealtimeAdapter.disconnect();
     clearTokensInMemory();
     clearSession();
     setActiveContext('public');
@@ -271,6 +281,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshSession = useCallback(async (): Promise<boolean> => {
     const token = await ensureFreshAccessToken(30);
     if (!token) {
+      socketIoRealtimeAdapter.disconnect();
       markSessionExpired();
       setActiveContext('public');
       return false;
@@ -279,6 +290,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const profile = await loadAuthenticatedProfile();
     setSession(profile);
     setActiveContext(mapRoleToAppContext(profile.activeRole));
+    void socketIoRealtimeAdapter.refreshAuth();
     return true;
   }, [markSessionExpired, setActiveContext, setSession]);
 
