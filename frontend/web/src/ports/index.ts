@@ -2,4 +2,9 @@
  * Application ports barrel file (Hexagonal Architecture).
  * UI and feature contexts depend exclusively on these interfaces.
  */
+export type {
+  CatalogCategory,
+  CatalogPort,
+  CatalogSubject,
+} from './catalogPort';
 export type { GatewayHelloStatus, GatewayPort } from './gatewayPort';

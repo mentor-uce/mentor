@@ -14,6 +14,42 @@ export interface HelloResponseDto {
 }
 
 /**
+ * OpenAPI v1 DTO representing an academic category (`GET /api/v1/catalog/categories`).
+ */
+export interface CatalogCategoryDto {
+  readonly id: string;
+  readonly name: string;
+  readonly slug?: string;
+  readonly description?: string | null;
+  readonly active?: boolean;
+}
+
+/**
+ * OpenAPI v1 DTO representing an academic subject (`GET /api/v1/catalog/subjects`).
+ */
+export interface CatalogSubjectDto {
+  readonly id: string;
+  readonly name: string;
+  readonly code?: string | null;
+  readonly categoryId?: string | null;
+  readonly categoryName?: string | null;
+  readonly description?: string | null;
+  readonly active?: boolean;
+}
+
+/**
+ * Supports either a direct JSON array or a wrapped `{ items / content / data }`
+ * collection payload from API Gateway list endpoints.
+ */
+export type CatalogCollectionDto<T> =
+  | readonly T[]
+  | {
+      readonly items?: readonly T[];
+      readonly content?: readonly T[];
+      readonly data?: readonly T[];
+    };
+
+/**
  * Normalized API error payload shape matching Spring / API Gateway error responses.
  */
 export interface ApiErrorResponseDto {

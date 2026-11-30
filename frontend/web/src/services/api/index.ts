@@ -10,11 +10,18 @@ export {
 } from './apiClient';
 export type { AuthTokenProvider } from './apiClient';
 
-export { ApiGatewayError, normalizeApiError } from './apiError';
+export {
+  ApiGatewayError,
+  isRetryableGatewayError,
+  normalizeApiError,
+} from './apiError';
 export type { ValidationDetails } from './apiError';
 
 export type {
   ApiErrorResponseDto,
   ApiRequestOptions,
+  CatalogCategoryDto,
+  CatalogCollectionDto,
+  CatalogSubjectDto,
   HelloResponseDto,
 } from './contracts';

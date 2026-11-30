@@ -156,3 +156,19 @@ export function normalizeApiError(error: unknown): ApiGatewayError {
     isAborted: false,
   });
 }
+
+/**
+ * Determines whether a failed query should be retried by TanStack Query.
+ * Client errors (`400`, `401`, `403`, `404`, `422`) and aborted requests are
+ * never retried; transient `503` / network failures allow a single retry.
+ */
+export function isRetryableGatewayError(
+  failureCount: number,
+  error: unknown,
+): boolean {
+  if (failureCount >= 1) return false;
+  const normalized = normalizeApiError(error);
+  if (normalized.isAborted) return false;
+  if (normalized.statusCode === 503 || normalized.isNetworkError) return true;
+  return normalized.statusCode >= 500;
+}
