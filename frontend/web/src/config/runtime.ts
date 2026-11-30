@@ -20,11 +20,25 @@ export interface RuntimeConfig {
   readonly environment: string;
 }
 
-function readWindowConfig(): MentorRuntimeConfig {
+function readWindowConfig(
+  targetWindow?: { __MENTOR_CONFIG__?: MentorRuntimeConfig },
+): MentorRuntimeConfig {
+  if (targetWindow) {
+    return targetWindow.__MENTOR_CONFIG__ ?? {};
+  }
   if (typeof window === 'undefined') {
     return {};
   }
   return window.__MENTOR_CONFIG__ ?? {};
+}
+
+function readMetaEnv(
+  overrideEnv?: Partial<ImportMetaEnv>,
+): Partial<ImportMetaEnv> {
+  if (overrideEnv) {
+    return overrideEnv;
+  }
+  return (import.meta as { env?: Partial<ImportMetaEnv> }).env ?? {};
 }
 
 function resolveUrl(
@@ -39,42 +53,54 @@ function resolveUrl(
   return '';
 }
 
-const windowConfig = readWindowConfig();
+/**
+ * Resolves `RuntimeConfig` from an explicit or global `window.__MENTOR_CONFIG__`
+ * object, falling back to `VITE_*` environment variables and `/api/v1`.
+ */
+export function resolveRuntimeConfig(
+  targetWindow?: { __MENTOR_CONFIG__?: MentorRuntimeConfig },
+  overrideEnv?: Partial<ImportMetaEnv>,
+): Readonly<RuntimeConfig> {
+  const windowConfig = readWindowConfig(targetWindow);
+  const env = readMetaEnv(overrideEnv);
 
-const resolvedApiBaseUrl = resolveUrl(
-  windowConfig.apiBaseUrl,
-  windowConfig.apiGatewayUrl,
-  import.meta.env.VITE_API_BASE_URL,
-  import.meta.env.VITE_API_GATEWAY_URL,
-  '/api/v1',
-);
+  const resolvedApiBaseUrl = resolveUrl(
+    windowConfig.apiBaseUrl,
+    windowConfig.apiGatewayUrl,
+    env.VITE_API_BASE_URL,
+    env.VITE_API_GATEWAY_URL,
+    '/api/v1',
+  );
+
+  return Object.freeze({
+    landingUrl: resolveUrl(
+      windowConfig.landingUrl,
+      env.VITE_LANDING_URL,
+      'http://localhost:4321',
+    ),
+    appUrl: resolveUrl(
+      windowConfig.appUrl,
+      env.VITE_APP_URL,
+      'http://localhost:5173',
+    ),
+    apiBaseUrl: resolvedApiBaseUrl,
+    apiGatewayUrl: resolvedApiBaseUrl,
+    mfeTutoringUrl: resolveUrl(
+      windowConfig.mfeTutoringUrl,
+      env.VITE_MFE_TUTORING_URL,
+      'http://localhost:5174',
+    ),
+    mfeAdminUrl: resolveUrl(
+      windowConfig.mfeAdminUrl,
+      env.VITE_MFE_ADMIN_URL,
+      'http://localhost:5175',
+    ),
+    environment: (env as { MODE?: string }).MODE || 'development',
+  });
+}
 
 /**
  * Frozen runtime configuration object resolving `window.__MENTOR_CONFIG__` first,
  * then `VITE_*` environment variables, and finally safe defaults (`/api/v1`).
  */
-export const runtimeConfig: Readonly<RuntimeConfig> = Object.freeze({
-  landingUrl: resolveUrl(
-    windowConfig.landingUrl,
-    import.meta.env.VITE_LANDING_URL,
-    'http://localhost:4321',
-  ),
-  appUrl: resolveUrl(
-    windowConfig.appUrl,
-    import.meta.env.VITE_APP_URL,
-    'http://localhost:5173',
-  ),
-  apiBaseUrl: resolvedApiBaseUrl,
-  apiGatewayUrl: resolvedApiBaseUrl,
-  mfeTutoringUrl: resolveUrl(
-    windowConfig.mfeTutoringUrl,
-    import.meta.env.VITE_MFE_TUTORING_URL,
-    'http://localhost:5174',
-  ),
-  mfeAdminUrl: resolveUrl(
-    windowConfig.mfeAdminUrl,
-    import.meta.env.VITE_MFE_ADMIN_URL,
-    'http://localhost:5175',
-  ),
-  environment: import.meta.env.MODE || 'development',
-});
+export const runtimeConfig: Readonly<RuntimeConfig> = resolveRuntimeConfig();

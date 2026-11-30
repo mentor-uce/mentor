@@ -1,7 +1,7 @@
 import axios, {
-  AxiosInstance,
-  AxiosRequestConfig,
-  InternalAxiosRequestConfig,
+  type AxiosInstance,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
 } from 'axios';
 import { runtimeConfig } from '@/config';
 import { normalizeApiError } from './apiError';
