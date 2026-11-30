@@ -23,11 +23,11 @@ export function setAuthTokenProvider(provider: AuthTokenProvider | null): void {
 }
 
 /**
- * Configured Axios instance pointing to the centralized `runtimeConfig.apiGatewayUrl`
- * with a 15-second timeout and JSON default headers (MEN-27).
+ * Configured Axios instance pointing to the centralized `runtimeConfig.apiBaseUrl`
+ * with a 15-second timeout and JSON default headers (MEN-27 / MEN-29).
  */
 export const apiClient: AxiosInstance = axios.create({
-  baseURL: runtimeConfig.apiGatewayUrl,
+  baseURL: runtimeConfig.apiBaseUrl,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',

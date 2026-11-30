@@ -1,9 +1,15 @@
 /**
- * Centralized API Gateway HTTP client, in-memory auth token registration,
- * and normalized error utilities for the Mentor Web SPA (MEN-27).
+ * Centralized API Gateway HTTP client, OpenAPI v1 contracts, in-memory auth
+ * token registration, and normalized error utilities for the Mentor Web SPA.
  */
 export { apiClient, setAuthTokenProvider } from './apiClient';
 export type { AuthTokenProvider } from './apiClient';
 
 export { ApiGatewayError, normalizeApiError } from './apiError';
 export type { ValidationDetails } from './apiError';
+
+export type {
+  ApiErrorResponseDto,
+  ApiRequestOptions,
+  HelloResponseDto,
+} from './contracts';
