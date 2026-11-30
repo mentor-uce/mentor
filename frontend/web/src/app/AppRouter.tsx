@@ -1,5 +1,6 @@
 import React from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { GatewayCatalogStatusPanel } from '@/features/catalog';
 import { AuthenticatedShellLayout, PublicAuthLayout } from '@/layouts';
 import { MicrofrontendHost } from '@/microfrontends';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -91,6 +92,8 @@ const DashboardHomeView: React.FC = () => {
           </Button>
         </CardContainer>
       </div>
+
+      <GatewayCatalogStatusPanel />
     </div>
   );
 };

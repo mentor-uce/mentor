@@ -1,6 +1,7 @@
 /**
  * Catalog bounded-context feature barrel file.
  */
+export { GatewayCatalogStatusPanel } from './components/GatewayCatalogStatusPanel';
 export {
   catalogQueryKeys,
   mapCatalogErrorToFeedback,
