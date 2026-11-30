@@ -4,3 +4,9 @@
  */
 export { CatalogApiAdapter, catalogApiAdapter } from './catalogApiAdapter';
 export { GatewayApiAdapter, gatewayApiAdapter } from './gatewayApiAdapter';
+export {
+  SocketIoRealtimeAdapter,
+  setRealtimeTokenProvider,
+  socketIoRealtimeAdapter,
+} from './socketIoRealtimeAdapter';
+export type { MentorTypedSocket, SocketFactory } from './socketIoRealtimeAdapter';

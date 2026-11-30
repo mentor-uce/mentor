@@ -8,3 +8,9 @@ export type {
   CatalogSubject,
 } from './catalogPort';
 export type { GatewayHelloStatus, GatewayPort } from './gatewayPort';
+export type {
+  RealtimeConnectionState,
+  RealtimeConnectionStatus,
+  RealtimePort,
+  RealtimeTokenProvider,
+} from './realtimePort';
