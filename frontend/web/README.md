@@ -17,7 +17,7 @@ The Vite project goes in the root of this repository (`npm create vite@latest . 
    ```bash
    npm install
    npm run dev
-   npm test        # Node native test runner (REST integration tests)
+   npm test        # Vitest (REST integration tests)
    npm run build   # TypeScript + Vite production build
    ```
 3. Landing page (http://localhost:4321):
