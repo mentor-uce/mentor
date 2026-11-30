@@ -23,13 +23,14 @@ import {
   UpdateProfilePayload,
   UserRole,
 } from '../types/auth.types';
-import { sanitizeRedirectPath } from '../utils';
+import { sanitizeRedirectPath, sanitizeSensitiveText } from '../utils';
 
 export interface AuthContextValue {
   user: AuthenticatedUser | null;
   roles: UserRole[];
   status: AuthSessionStatus;
   errorMessage: string | null;
+  sessionExpired: boolean;
   isAuthenticated: boolean;
   hasRole: (role: UserRole) => boolean;
   login: (redirectTo?: string) => Promise<void>;
@@ -165,10 +166,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const roles = useAuthStore((state) => state.roles);
   const status = useAuthStore((state) => state.status);
   const errorMessage = useAuthStore((state) => state.errorMessage);
+  const sessionExpired = useAuthStore((state) => state.sessionExpired);
   const hasRole = useAuthStore((state) => state.hasRole);
 
   const setSession = useAuthStore((state) => state.setSession);
   const clearSession = useAuthStore((state) => state.clearSession);
+  const markSessionExpired = useAuthStore((state) => state.markSessionExpired);
   const setStatus = useAuthStore((state) => state.setStatus);
   const setError = useAuthStore((state) => state.setError);
   const updateUser = useAuthStore((state) => state.updateUser);
@@ -177,12 +180,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     let isMounted = true;
 
+    const handleTokenExpired = async () => {
+      const refreshedToken = await ensureFreshAccessToken(30);
+      if (!isMounted) return;
+
+      if (!refreshedToken) {
+        clearTokensInMemory();
+        markSessionExpired();
+        setActiveContext('public');
+      }
+    };
+
+    keycloakClient.onTokenExpired = () => {
+      void handleTokenExpired();
+    };
+
     const bootstrapSession = async () => {
       try {
         const authenticated = await initKeycloak();
         if (!isMounted) return;
-
-        cleanOidcCallbackParams();
 
         if (!authenticated) {
           clearTokensInMemory();
@@ -201,11 +217,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!isMounted) return;
         clearTokensInMemory();
         setActiveContext('public');
-        const message =
+        const rawMessage =
           err instanceof Error
             ? err.message
             : 'No se pudo inicializar la sesión institucional.';
-        setError(message);
+        setError(sanitizeSensitiveText(rawMessage));
+      } finally {
+        cleanOidcCallbackParams();
       }
     };
 
@@ -213,8 +231,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return () => {
       isMounted = false;
+      keycloakClient.onTokenExpired = undefined;
     };
-  }, [clearSession, setActiveContext, setError, setSession]);
+  }, [clearSession, markSessionExpired, setActiveContext, setError, setSession]);
 
   const login = useCallback(async (redirectTo?: string) => {
     const safePath = sanitizeRedirectPath(redirectTo, '/dashboard');
@@ -234,7 +253,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshSession = useCallback(async (): Promise<boolean> => {
     const token = await ensureFreshAccessToken(30);
     if (!token) {
-      clearSession();
+      markSessionExpired();
       setActiveContext('public');
       return false;
     }
@@ -243,7 +262,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSession(profile);
     setActiveContext(mapRoleToAppContext(profile.activeRole));
     return true;
-  }, [clearSession, setActiveContext, setSession]);
+  }, [markSessionExpired, setActiveContext, setSession]);
 
   const updateUserProfile = useCallback(
     async (payload: UpdateProfilePayload): Promise<AuthenticatedUser> => {
@@ -279,6 +298,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       roles,
       status,
       errorMessage,
+      sessionExpired,
       isAuthenticated: status === 'authenticated' && user !== null,
       hasRole,
       login,
@@ -291,6 +311,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       roles,
       status,
       errorMessage,
+      sessionExpired,
       hasRole,
       login,
       logout,

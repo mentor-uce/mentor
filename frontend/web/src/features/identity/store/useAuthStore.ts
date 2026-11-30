@@ -14,11 +14,15 @@ export interface AuthState {
   status: AuthSessionStatus;
   /** Human-readable authentication error message (never contains raw tokens) */
   errorMessage: string | null;
+  /** Indicates the previous authenticated session expired and requires re-login */
+  sessionExpired: boolean;
 
   /** Stores authenticated user and roles in memory and marks session authenticated */
   setSession: (user: AuthenticatedUser) => void;
   /** Clears in-memory user identity and transitions status to unauthenticated */
   clearSession: () => void;
+  /** Clears in-memory user identity and flags the session as expired */
+  markSessionExpired: () => void;
   /** Updates the session lifecycle status */
   setStatus: (status: AuthSessionStatus) => void;
   /** Records an authentication failure state and error message */
@@ -43,6 +47,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   roles: [],
   status: 'initializing',
   errorMessage: null,
+  sessionExpired: false,
 
   setSession: (user) =>
     set({
@@ -50,6 +55,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       roles: user.roles,
       status: 'authenticated',
       errorMessage: null,
+      sessionExpired: false,
     }),
 
   clearSession: () =>
@@ -58,6 +64,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       roles: [],
       status: 'unauthenticated',
       errorMessage: null,
+      sessionExpired: false,
+    }),
+
+  markSessionExpired: () =>
+    set({
+      user: null,
+      roles: [],
+      status: 'unauthenticated',
+      errorMessage: null,
+      sessionExpired: true,
     }),
 
   setStatus: (status) => set({ status }),
