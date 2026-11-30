@@ -48,6 +48,7 @@ const {
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script is:inline src="/config.js"></script>
   </head>
   <body class="min-h-screen flex flex-col bg-white text-mentor-night font-sans antialiased selection:bg-mentor-sky/20 selection:text-mentor-night">
     <!-- Accessible Skip to Content Link -->
@@ -68,5 +69,29 @@ const {
 
     <!-- Global Footer Organism -->
     <Footer />
+
+    <script is:inline>
+      (function () {
+        var cfg = window.__MENTOR_CONFIG__ || {};
+        var runtimeAppUrl = (cfg.appUrl || cfg.webAppBaseUrl || '').replace(/\/+$/, '');
+        if (!runtimeAppUrl) return;
+        var anchors = document.querySelectorAll('a[href]');
+        for (var i = 0; i < anchors.length; i++) {
+          var href = anchors[i].getAttribute('href') || '';
+          try {
+            var parsed = new URL(href, window.location.origin);
+            if (
+              (parsed.pathname === '/login' || parsed.pathname === '/register') &&
+              parsed.origin !== window.location.origin
+            ) {
+              anchors[i].setAttribute(
+                'href',
+                runtimeAppUrl + parsed.pathname + parsed.search + parsed.hash,
+              );
+            }
+          } catch (_) {}
+        }
+      })();
+    </script>
   </body>
 </html>
