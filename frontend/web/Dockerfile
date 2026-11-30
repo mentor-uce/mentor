@@ -57,7 +57,10 @@ RUN npm run build
 FROM nginx:1.27-alpine
 
 COPY frontend/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY frontend/web/docker-entrypoint.d/40-generate-config.sh /docker-entrypoint.d/40-generate-config.sh
 COPY --from=build /repo/frontend/web/dist /usr/share/nginx/html
+
+RUN chmod +x /docker-entrypoint.d/40-generate-config.sh
 
 EXPOSE 80
 
