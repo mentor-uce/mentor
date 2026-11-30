@@ -28,6 +28,10 @@ jobs:
       CLOUDFRONT_DISTRIBUTION_WEB: ${{ vars.CLOUDFRONT_DISTRIBUTION_WEB }}
       S3_BUCKET_LANDING: ${{ vars.S3_BUCKET_LANDING }}
       CLOUDFRONT_DISTRIBUTION_LANDING: ${{ vars.CLOUDFRONT_DISTRIBUTION_LANDING }}
+      MENTOR_API_BASE_URL: ${{ vars.MENTOR_API_BASE_URL }}
+      MENTOR_KEYCLOAK_URL: ${{ vars.MENTOR_KEYCLOAK_URL }}
+      MENTOR_APP_URL: ${{ vars.MENTOR_APP_URL }}
+      MENTOR_LANDING_URL: ${{ vars.MENTOR_LANDING_URL }}
     steps:
       - name: Check the AWS configuration
         id: cfg
@@ -61,6 +65,34 @@ jobs:
         with:
           role-to-assume: ${{ env.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+
+      - name: Write the runtime config (config.js) for this environment
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          # The web app and the landing read window.__MENTOR_CONFIG__ from /config.js.
+          # The values are public (no secrets) and come from the environment variables,
+          # so the same build serves qa and production.
+          if [ -d dist-web ] && [ -n "$MENTOR_API_BASE_URL" ] && [ -n "$MENTOR_KEYCLOAK_URL" ]; then
+            cat > dist-web/config.js <<EOF
+          window.__MENTOR_CONFIG__ = Object.freeze({
+            apiBaseUrl: "$MENTOR_API_BASE_URL",
+            keycloakUrl: "$MENTOR_KEYCLOAK_URL",
+            keycloakRealm: "mentor",
+            keycloakClientId: "mentor-web",
+            landingUrl: "$MENTOR_LANDING_URL"
+          });
+          EOF
+            echo "Wrote dist-web/config.js"
+          fi
+          if [ -d dist-landing ] && [ -n "$MENTOR_APP_URL" ]; then
+            cat > dist-landing/config.js <<EOF
+          window.__MENTOR_CONFIG__ = Object.freeze({
+            appUrl: "$MENTOR_APP_URL",
+            webAppBaseUrl: "$MENTOR_APP_URL"
+          });
+          EOF
+            echo "Wrote dist-landing/config.js"
+          fi
 
       - name: Publish the web app
         if: steps.cfg.outputs.configured == 'true'
