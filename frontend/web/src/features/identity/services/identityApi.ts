@@ -1,7 +1,51 @@
-import { apiClient } from '@/services/api';
+import { apiClient, type UserProfileResponseDto } from '@/services/api';
 import { UserRole } from '../types/auth.types';
 import { keycloakClient } from './keycloakClient';
 import { syncTokensFromKeycloak } from './tokenMemoryStore';
+
+const VALID_ROLES: readonly UserRole[] = ['STUDENT', 'TUTOR', 'ADMIN'];
+
+/**
+ * Normalizes raw role strings from backend DTOs or JWT claims into official
+ * Mentor `UserRole` values (`STUDENT`, `TUTOR`, `ADMIN`), defaulting to `['STUDENT']`.
+ */
+export function normalizeUserRoles(
+  rawRoles?: readonly string[] | null,
+): UserRole[] {
+  if (!rawRoles || rawRoles.length === 0) {
+    return ['STUDENT'];
+  }
+  const matched = rawRoles
+    .map((role) => role.toUpperCase())
+    .filter((role): role is UserRole =>
+      VALID_ROLES.includes(role as UserRole),
+    );
+  return matched.length > 0 ? Array.from(new Set(matched)) : ['STUDENT'];
+}
+
+/**
+ * Maps a `UserProfileResponseDto` from `/api/v1/users/me` into `UserProfileResponse`,
+ * accepting either `emailVerified` or `isVerified` from the backend payload.
+ */
+export function mapUserProfileDto(
+  dto: Partial<UserProfileResponseDto>,
+  fallback?: Partial<UserProfileResponse>,
+): UserProfileResponse {
+  const roles = dto.roles
+    ? normalizeUserRoles(dto.roles)
+    : fallback?.roles ?? ['STUDENT'];
+
+  return {
+    id: dto.id ?? fallback?.id ?? '',
+    fullName: dto.fullName ?? fallback?.fullName ?? '',
+    email: dto.email ?? fallback?.email ?? '',
+    career: dto.career ?? fallback?.career ?? '',
+    emailVerified:
+      dto.emailVerified ?? dto.isVerified ?? fallback?.emailVerified ?? false,
+    roles,
+    createdAt: dto.createdAt ?? fallback?.createdAt ?? '',
+  };
+}
 
 /**
  * Request DTO for student registration.
@@ -87,8 +131,8 @@ export async function resendVerificationEmail(
  * Fetches the authenticated user's profile from the API Gateway (`GET /users/me`).
  */
 export async function getCurrentUserProfile(): Promise<UserProfileResponse> {
-  const response = await apiClient.get<UserProfileResponse>('/users/me');
-  return response.data;
+  const response = await apiClient.get<UserProfileResponseDto>('/users/me');
+  return mapUserProfileDto(response.data);
 }
 
 /**
@@ -97,11 +141,11 @@ export async function getCurrentUserProfile(): Promise<UserProfileResponse> {
 export async function updateCurrentUserProfile(
   payload: UpdateUserProfileRequest,
 ): Promise<UserProfileResponse> {
-  const response = await apiClient.put<UserProfileResponse>('/users/me', {
+  const response = await apiClient.put<UserProfileResponseDto>('/users/me', {
     fullName: payload.fullName.trim(),
     career: payload.career.trim(),
   });
-  return response.data;
+  return mapUserProfileDto(response.data);
 }
 
 /**
@@ -111,9 +155,11 @@ export async function updateCurrentUserProfile(
  * successful role activation so subsequent API calls carry the updated JWT roles.
  */
 export async function activateTutorRole(): Promise<ActivateTutorRoleResponse> {
-  const response = await apiClient.post<ActivateTutorRoleResponse>(
-    '/users/me/tutor-role',
-  );
+  const response = await apiClient.post<{
+    user: UserProfileResponseDto;
+    tokenRefreshRequired: boolean;
+    message: string;
+  }>('/users/me/tutor-role');
   const data = response.data;
 
   if ((data.tokenRefreshRequired || true) && keycloakClient.authenticated) {
@@ -125,5 +171,8 @@ export async function activateTutorRole(): Promise<ActivateTutorRoleResponse> {
     }
   }
 
-  return data;
+  return {
+    ...data,
+    user: mapUserProfileDto(data.user),
+  };
 }

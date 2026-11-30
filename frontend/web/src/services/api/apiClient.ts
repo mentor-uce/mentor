@@ -4,7 +4,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from 'axios';
 import { runtimeConfig } from '@/config';
-import { normalizeApiError } from './apiError';
+import { ApiGatewayError, normalizeApiError } from './apiError';
 import type { ApiRequestOptions } from './contracts';
 
 /**
@@ -29,6 +29,24 @@ let authTokenProvider: AuthTokenProvider | null = null;
  */
 export function setAuthTokenProvider(provider: AuthTokenProvider | null): void {
   authTokenProvider = provider;
+}
+
+/**
+ * Callback invoked when the API Gateway rejects a request with `401` (expired or
+ * invalid token) or `403` (insufficient role/permissions).
+ */
+export type AuthFailureHandler = (
+  statusCode: 401 | 403,
+  error: ApiGatewayError,
+) => void;
+
+let authFailureHandler: AuthFailureHandler | null = null;
+
+/**
+ * Registers a centralized handler for `401` and `403` API Gateway responses.
+ */
+export function setAuthFailureHandler(handler: AuthFailureHandler | null): void {
+  authFailureHandler = handler;
 }
 
 /**
@@ -90,8 +108,15 @@ apiClient.interceptors.request.use(
 /**
  * Response interceptor: passes successful JSON responses through and normalizes
  * network, timeout, cancellation, and HTTP errors into `ApiGatewayError`.
+ * Invokes `authFailureHandler` on `401` and `403` responses for centralized session control.
  */
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => Promise.reject(normalizeApiError(error)),
+  (error) => {
+    const normalized = normalizeApiError(error);
+    if (normalized.statusCode === 401 || normalized.statusCode === 403) {
+      authFailureHandler?.(normalized.statusCode, normalized);
+    }
+    return Promise.reject(normalized);
+  },
 );

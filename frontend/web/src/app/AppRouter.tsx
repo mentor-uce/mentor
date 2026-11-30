@@ -146,7 +146,11 @@ export const AppRouter: React.FC = () => {
       {/* Authenticated Shell Routes (RequireAuth) */}
       <Route element={<RequireAuth />}>
         <Route element={<AuthenticatedShellLayout />}>
-          <Route path="/dashboard" element={<DashboardHomeView />} />
+          <Route
+            element={<RequireRole allowedRoles={['STUDENT', 'TUTOR', 'ADMIN']} />}
+          >
+            <Route path="/dashboard" element={<DashboardHomeView />} />
+          </Route>
           <Route path="/profile" element={<ProfilePage onNavigate={navigate} />} />
 
           {/* Verified Tutor Routes */}

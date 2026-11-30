@@ -5,8 +5,14 @@ import React, {
   useEffect,
   useMemo,
 } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { runtimeConfig } from '@/config';
-import { apiClient, ApiGatewayError } from '@/services/api';
+import {
+  apiClient,
+  ApiGatewayError,
+  setAuthFailureHandler,
+  type UserProfileResponseDto,
+} from '@/services/api';
 import { AppContext, useAppStore } from '@/store';
 import {
   clearTokensInMemory,
@@ -16,6 +22,10 @@ import {
   keycloakClient,
   syncTokensFromKeycloak,
 } from '../services';
+import {
+  mapUserProfileDto,
+  normalizeUserRoles,
+} from '../services/identityApi';
 import { useAuthStore } from '../store/useAuthStore';
 import {
   AuthenticatedUser,
@@ -40,21 +50,6 @@ export interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-
-const VALID_ROLES: readonly UserRole[] = ['STUDENT', 'TUTOR', 'ADMIN'];
-
-/**
- * Normalizes raw role strings from JWT claims or backend payloads into
- * official Mentor `UserRole` values, defaulting to `['STUDENT']`.
- */
-function normalizeRoles(rawRoles: readonly string[]): UserRole[] {
-  const matched = rawRoles
-    .map((role) => role.toUpperCase())
-    .filter((role): role is UserRole =>
-      VALID_ROLES.includes(role as UserRole),
-    );
-  return matched.length > 0 ? Array.from(new Set(matched)) : ['STUDENT'];
-}
 
 /**
  * Maps an active `UserRole` to the corresponding global `AppContext` in `useAppStore`.
@@ -103,14 +98,14 @@ function cleanOidcCallbackParams(): void {
 async function loadAuthenticatedProfile(): Promise<AuthenticatedUser> {
   const tokenSnapshot = getInMemoryAuthSnapshot();
   const tokenClaims = (keycloakClient.tokenParsed ?? {}) as Record<string, unknown>;
-  const fallbackRoles = normalizeRoles(tokenSnapshot.roles);
+  const fallbackRoles = normalizeUserRoles(tokenSnapshot.roles);
 
   const fallbackUser: AuthenticatedUser = {
     id: String(tokenClaims.sub ?? 'local-user'),
     email: String(tokenClaims.email ?? 'usuario@uce.edu.ec'),
     fullName: String(tokenClaims.name ?? tokenClaims.preferred_username ?? 'Usuario UCE'),
     career: String(tokenClaims.career ?? 'Universidad Central del Ecuador'),
-    emailVerified: Boolean(tokenClaims.email_verified ?? true),
+    emailVerified: Boolean(tokenClaims.email_verified ?? false),
     roles: fallbackRoles,
     activeRole: fallbackRoles.includes('ADMIN')
       ? 'ADMIN'
@@ -120,27 +115,27 @@ async function loadAuthenticatedProfile(): Promise<AuthenticatedUser> {
   };
 
   try {
-    const response = await apiClient.get<Partial<AuthenticatedUser>>('/users/me');
+    const response = await apiClient.get<UserProfileResponseDto>('/users/me');
     const data = response.data;
-    const roles = data.roles ? normalizeRoles(data.roles) : fallbackRoles;
+    const mapped = mapUserProfileDto(data, fallbackUser);
+    const activeRoleCandidate = data.activeRole?.toUpperCase() as UserRole | undefined;
     const activeRole =
-      data.activeRole && roles.includes(data.activeRole)
-        ? data.activeRole
-        : roles[0];
+      activeRoleCandidate && mapped.roles.includes(activeRoleCandidate)
+        ? activeRoleCandidate
+        : mapped.roles[0];
 
     return {
-      id: data.id ?? fallbackUser.id,
-      email: data.email ?? fallbackUser.email,
-      fullName: data.fullName ?? fallbackUser.fullName,
-      career: data.career ?? fallbackUser.career,
-      emailVerified: data.emailVerified ?? fallbackUser.emailVerified,
-      roles,
+      id: mapped.id,
+      email: mapped.email,
+      fullName: mapped.fullName,
+      career: mapped.career,
+      emailVerified: mapped.emailVerified,
+      roles: mapped.roles,
       activeRole,
     };
   } catch (error) {
-    // Only surface explicit authentication/authorization rejections (401/403);
-    // fall back to Keycloak JWT claims if the backend `/users/me` endpoint
-    // is offline or not yet implemented (404) in the current environment.
+    // Surface explicit 401/403 rejections; gracefully fall back to Keycloak JWT
+    // claims when the gateway or /users/me endpoint is unavailable (503 / 404 / network).
     if (
       error instanceof ApiGatewayError &&
       (error.statusCode === 401 || error.statusCode === 403)
@@ -162,6 +157,7 @@ async function loadAuthenticatedProfile(): Promise<AuthenticatedUser> {
  * - Exposes `login`, `logout`, `refreshSession`, and `updateUserProfile` via `useAuth()`
  */
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const roles = useAuthStore((state) => state.roles);
   const status = useAuthStore((state) => state.status);
@@ -195,6 +191,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       void handleTokenExpired();
     };
 
+    setAuthFailureHandler((statusCode) => {
+      if (!isMounted) return;
+      if (statusCode === 401) {
+        clearTokensInMemory();
+        markSessionExpired();
+        setActiveContext('public');
+        navigate('/login?reason=session_expired', { replace: true });
+      } else if (statusCode === 403) {
+        navigate('/unauthorized', { replace: true });
+      }
+    });
+
     const bootstrapSession = async () => {
       try {
         const authenticated = await initKeycloak();
@@ -217,6 +225,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!isMounted) return;
         clearTokensInMemory();
         setActiveContext('public');
+        if (err instanceof ApiGatewayError && err.statusCode === 401) {
+          markSessionExpired();
+          return;
+        }
+        if (err instanceof ApiGatewayError && err.statusCode === 403) {
+          clearSession();
+          navigate('/unauthorized', { replace: true });
+          return;
+        }
         const rawMessage =
           err instanceof Error
             ? err.message
@@ -232,8 +249,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       isMounted = false;
       keycloakClient.onTokenExpired = undefined;
+      setAuthFailureHandler(null);
     };
-  }, [clearSession, markSessionExpired, setActiveContext, setError, setSession]);
+  }, [clearSession, markSessionExpired, navigate, setActiveContext, setError, setSession]);
 
   const login = useCallback(async (redirectTo?: string) => {
     const safePath = sanitizeRedirectPath(redirectTo, '/dashboard');
