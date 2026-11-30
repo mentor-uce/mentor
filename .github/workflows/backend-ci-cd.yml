@@ -10,10 +10,10 @@ name: Backend CI/CD
 on:
   pull_request:
     branches: [develop, main]
-    paths: ['backend/**', 'docker-compose.yml', '.github/workflows/backend-ci-cd.yml']
+    paths: ['backend/**', 'docker-compose.yml', 'scripts/**', '.github/workflows/backend-ci-cd.yml']
   push:
     branches: [develop, main]
-    paths: ['backend/**', 'docker-compose.yml', '.github/workflows/backend-ci-cd.yml']
+    paths: ['backend/**', 'docker-compose.yml', 'scripts/**', '.github/workflows/backend-ci-cd.yml']
   workflow_dispatch:
 
 concurrency:
@@ -29,48 +29,6 @@ defaults:
     working-directory: backend
 
 jobs:
-  inspect-qa:
-    name: Inspect QA communication configuration
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    environment: qa
-    permissions:
-      contents: read
-      id-token: write
-    defaults:
-      run:
-        working-directory: .
-    env:
-      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
-      ECS_SERVICE: ${{ vars.ECS_SERVICE_BACKEND }}
-    steps:
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-      - name: Inspect routing and public runtime settings without exposing credentials
-        run: |
-          aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].{taskDefinition:taskDefinition,loadBalancers:loadBalancers,network:networkConfiguration,desired:desiredCount,running:runningCount}' > service.json
-          cat service.json
-          TASK_DEF=$(jq -r .taskDefinition service.json)
-          aws ecs describe-task-definition --task-definition "$TASK_DEF" --query taskDefinition > task.json
-          jq '{family,containers:[.containerDefinitions[]|{name,image,portMappings,healthCheck,environment:[.environment[]?|select(.name|test("^(SERVER_PORT|SOCKET_IO_.*|CORS_ALLOWED_ORIGINS|KEYCLOAK_ISSUER_URI|KEYCLOAK_JWK_SET_URI|SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_.*)$"))]}]}' task.json
-          for GROUP in $(jq -r '.loadBalancers[].targetGroupArn' service.json); do
-            aws elbv2 describe-target-groups --target-group-arns "$GROUP" > group.json
-            cat group.json
-            aws elbv2 describe-target-health --target-group-arn "$GROUP"
-            for LB in $(jq -r '.TargetGroups[].LoadBalancerArns[]' group.json); do
-              aws elbv2 describe-listeners --load-balancer-arn "$LB" > listeners.json
-              cat listeners.json
-              for LISTENER in $(jq -r '.Listeners[].ListenerArn' listeners.json); do
-                aws elbv2 describe-rules --listener-arn "$LISTENER"
-              done
-            done
-          done
-          for SG in $(jq -r '.network.awsvpcConfiguration.securityGroups[]' service.json); do
-            aws ec2 describe-security-groups --group-ids "$SG" --query 'SecurityGroups[].{GroupId:GroupId,IpPermissions:IpPermissions}'
-          done
-
   # ---------------- CI ----------------
   backend:
     name: Backend (Spring Boot)
@@ -204,8 +162,12 @@ jobs:
       AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
       ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
       ECS_SERVICE: ${{ vars.ECS_SERVICE_BACKEND }}
+      MENTOR_API_BASE_URL: ${{ vars.MENTOR_API_BASE_URL }}
+      MENTOR_APP_URL: ${{ vars.MENTOR_APP_URL }}
       IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/mentor-backend:${{ github.sha }}
     steps:
+      - uses: actions/checkout@v4
+
       - name: Check the AWS configuration
         id: cfg
         run: |
@@ -228,11 +190,19 @@ jobs:
         run: |
           TASK_DEF_ARN=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].taskDefinition' --output text)
           aws ecs describe-task-definition --task-definition "$TASK_DEF_ARN" --query taskDefinition \
-            | jq --arg IMAGE "$IMAGE" '.containerDefinitions[0].image = $IMAGE | del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy)' > taskdef.json
+            | jq --arg IMAGE "$IMAGE" 'if ([.containerDefinitions[] | select(.name == "backend")] | length) != 1 then error("Expected exactly one backend container") else .containerDefinitions |= map(if .name == "backend" then .image = $IMAGE | .environment = ([.environment[]? | select(.name != "SOCKET_IO_ENABLED" and .name != "SOCKET_IO_HOST" and .name != "SOCKET_IO_PORT")] + [{name:"SOCKET_IO_ENABLED",value:"true"},{name:"SOCKET_IO_HOST",value:"127.0.0.1"},{name:"SOCKET_IO_PORT",value:"9092"}]) else . end) end | del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy)' > taskdef.json
           NEW_ARN=$(aws ecs register-task-definition --cli-input-json file://taskdef.json --query 'taskDefinition.taskDefinitionArn' --output text)
           aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW_ARN" > /dev/null
           aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
 
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.configured == 'true'
+        with:
+          node-version: '24'
+
+      - name: Verify public QA API, CORS and Socket.IO routing
+        if: steps.cfg.outputs.configured == 'true'
+        run: node scripts/verify-qa-communication.mjs backend
   deploy-production:
     name: Deploy to production
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

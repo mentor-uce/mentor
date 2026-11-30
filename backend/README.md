@@ -163,7 +163,7 @@ for example `http://localhost:5173,http://127.0.0.1:5173`.
 Only the health actuator is exposed. API CORS accepts configured origins and
 rejects unlisted origins; wildcard origins are not accepted. Bearer-token
 headers are allowed without enabling cross-origin cookie credentials.
-Socket.IO will have its own origin policy when implemented.
+Socket.IO accepts the same explicit origins and validates JWTs in its namespace handshake.
 
 Health and documentation are public for this bootstrap task. The Keycloak
 security task must apply the agreed environment/role policy for documentation
@@ -496,3 +496,33 @@ python scripts/verify_compose.py
 The verifier renders the actual root Compose model without loading service `.env` files, supplies generated synthetic secrets, builds the actual Dockerfile and uses a unique project, isolated volumes and dynamic loopback ports. It checks HTTP `UP`, the real Compose healthcheck, nonroot execution, anonymous401, three Keycloak PKCE identities, simulated payment status and Socket.IO4 JavaScript ping/pong against the running container. It removes only its owned project resources and generated image; existing development volumes are not used or deleted. It does not deploy to cloud services.
 
 CI executes the same verifier with `--image mentor-backend:ci` after building that exact image in the same job. The root Compose entrypoint is included in backend CI path filters. Java unit/integration checks and real Keycloak/JAR verification continue to run too.
+
+## Frontend communication and QA verification
+
+The deployed SPA reads `/config.js`. Actions generates validated public settings for
+`appUrl`, `apiBaseUrl`, `keycloakUrl`, `landingUrl`, `socketOrigin` and `socketPath`.
+Missing or invalid HTTPS settings fail before publication. The Socket.IO origin
+defaults to the API gateway origin, with Engine.IO path `/socket.io` and namespace `/mentor`.
+
+`GET /api/v1/users/me` requires a verified API access token and returns
+`id`, `email`, `fullName`, `career`, `emailVerified` and known granted `roles`.
+Optional claims may be null; verification defaults to false. This is a read-only
+identity projection, not a persisted profile or profile-editing API.
+`GET /api/v1/auth/me` remains compatible. Both return 401 for anonymous requests.
+CORS runs before authentication so the SPA can read authentication errors.
+
+When Socket.IO is enabled, the REST listener forwards `/socket.io` WebSocket
+connections to the fixed loopback Socket.IO port. The QA task binds Socket.IO to
+`127.0.0.1:9092`; no additional public port or load-balancer rule is required.
+Only Engine.IO 4 WebSocket transport is accepted; URL tokens are rejected.
+The existing namespace handler still validates JWT signature, issuer, audience,
+expiration and origin. Business messaging remains outside this connectivity scaffold.
+
+Backend controller unit tests live in `src/test/java/com/mentor/users/presentation`.
+HTTP tests cover the frontend profile contract, CORS authentication failures and
+authenticated Socket.IO ping/pong through the REST listener. The Compose verifier
+also uses the JavaScript Socket.IO client through that listener with real Keycloak tokens.
+After QA deployment, Actions verifies public readiness, API routing, CORS,
+the profile OpenAPI contract, Engine.IO upgrade and anonymous namespace rejection.
+Frontend deployment additionally verifies published configuration and the Keycloak
+PKCE login redirect. Authenticated QA browser flows require a valid QA account.
