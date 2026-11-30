@@ -1,19 +1,24 @@
 import type { GatewayHelloStatus, GatewayPort } from '@/ports';
-import { apiClient, type HelloResponseDto } from '@/services/api';
+import {
+  buildApiRequestConfig,
+  httpClient,
+  type HelloResponseDto,
+} from '@/services/api';
 
 /**
- * Infrastructure adapter implementing `GatewayPort` via the shared `apiClient`
+ * Infrastructure adapter implementing `GatewayPort` via the shared `httpClient`
  * targeting the API Gateway `/api/v1` base URL.
  */
 export class GatewayApiAdapter implements GatewayPort {
   /**
-   * Calls `GET /api/v1/hello` (`HelloController#hello`) and maps the OpenAPI DTO
-   * into the application-level `GatewayHelloStatus` model.
+   * Calls `GET /api/v1/hello` (`HelloController#hello`) with optional `AbortSignal`
+   * cancellation support and maps the OpenAPI DTO into `GatewayHelloStatus`.
    */
   async checkHello(signal?: AbortSignal): Promise<GatewayHelloStatus> {
-    const response = await apiClient.get<HelloResponseDto>('/hello', {
-      signal,
-    });
+    const response = await httpClient.get<HelloResponseDto>(
+      '/hello',
+      buildApiRequestConfig({ signal }),
+    );
 
     return {
       reachable: true,

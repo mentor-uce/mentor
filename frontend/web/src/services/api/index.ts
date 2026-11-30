@@ -2,7 +2,12 @@
  * Centralized API Gateway HTTP client, OpenAPI v1 contracts, in-memory auth
  * token registration, and normalized error utilities for the Mentor Web SPA.
  */
-export { apiClient, setAuthTokenProvider } from './apiClient';
+export {
+  apiClient,
+  buildApiRequestConfig,
+  httpClient,
+  setAuthTokenProvider,
+} from './apiClient';
 export type { AuthTokenProvider } from './apiClient';
 
 export { ApiGatewayError, normalizeApiError } from './apiError';
