@@ -1,6 +1,11 @@
-import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import axios, {
+  type AxiosInstance,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import { runtimeConfig } from '@/config';
 import { normalizeApiError } from './apiError';
+import type { ApiRequestOptions } from './contracts';
 
 /**
  * Function returning the active in-memory OIDC access token (or a Promise
@@ -14,7 +19,7 @@ export type AuthTokenProvider = () =>
 
 /**
  * Module-scoped in-memory token provider reference.
- * Never reads from `localStorage` or `sessionStorage`.
+ * Never reads from `localStorage`, `sessionStorage`, or `document.cookie`.
  */
 let authTokenProvider: AuthTokenProvider | null = null;
 
@@ -27,16 +32,44 @@ export function setAuthTokenProvider(provider: AuthTokenProvider | null): void {
 }
 
 /**
- * Configured Axios instance pointing to the centralized `runtimeConfig.apiGatewayUrl`
- * with a 15-second timeout and JSON default headers (MEN-27).
+ * Builds an Axios request configuration from `ApiRequestOptions`, forwarding
+ * `AbortSignal` (`signal`) and optional `Idempotency-Key` headers.
+ */
+export function buildApiRequestConfig(
+  options?: ApiRequestOptions,
+): AxiosRequestConfig {
+  const config: AxiosRequestConfig = {};
+
+  if (options?.signal) {
+    config.signal = options.signal;
+  }
+
+  if (options?.idempotencyKey?.trim()) {
+    config.headers = {
+      'Idempotency-Key': options.idempotencyKey.trim(),
+    };
+  }
+
+  return config;
+}
+
+/**
+ * Configured Axios instance pointing to `runtimeConfig.apiBaseUrl` (resolved from
+ * `window.__MENTOR_CONFIG__` with fallback to `VITE_API_BASE_URL` or `/api/v1`).
+ * Enforces consistent JSON serialization/deserialization and a 15s timeout.
  */
 export const apiClient: AxiosInstance = axios.create({
-  baseURL: runtimeConfig.apiGatewayUrl,
+  baseURL: runtimeConfig.apiBaseUrl,
   timeout: 15000,
+  responseType: 'json',
   headers: {
     'Content-Type': 'application/json',
+    Accept: 'application/json',
   },
 });
+
+/** Semantic alias for the shared REST HTTP client. */
+export const httpClient: AxiosInstance = apiClient;
 
 /**
  * Request interceptor: invokes the in-memory token provider (supporting async
@@ -47,7 +80,7 @@ apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     const token = await authTokenProvider?.();
     if (token && token.trim().length > 0) {
-      config.headers.set('Authorization', `Bearer ${token}`);
+      config.headers.set('Authorization', `Bearer ${token.trim()}`);
     }
     return config;
   },
@@ -55,8 +88,8 @@ apiClient.interceptors.request.use(
 );
 
 /**
- * Response interceptor: passes successful responses through and normalizes all
- * HTTP, timeout, or network failures into `ApiGatewayError` instances.
+ * Response interceptor: passes successful JSON responses through and normalizes
+ * network, timeout, cancellation, and HTTP errors into `ApiGatewayError`.
  */
 apiClient.interceptors.response.use(
   (response) => response,

@@ -1,5 +1,5 @@
 /**
- * Immutable runtime configuration contract for the Mentor Web SPA (MEN-27 / MEN-28).
+ * Immutable runtime configuration contract for the Mentor Web SPA (MEN-27 / MEN-28 / MEN-29).
  * Centralizes all cross-app, API Gateway, microfrontend, and Keycloak OIDC
  * endpoints so no hardcoded hosts or client identifiers are scattered across modules.
  */
@@ -8,7 +8,9 @@ export interface RuntimeConfig {
   readonly landingUrl: string;
   /** Mentor Web SPA shell origin */
   readonly appUrl: string;
-  /** Backend API Gateway base URL for REST `/api/v1` requests */
+  /** Resolved API Gateway base URL for REST `/api/v1` requests */
+  readonly apiBaseUrl: string;
+  /** Alias of `apiBaseUrl` kept for existing consumers */
   readonly apiGatewayUrl: string;
   /** Remote Tutoring microfrontend (`mfe-tutoring`) URL */
   readonly mfeTutoringUrl: string;
@@ -24,20 +26,93 @@ export interface RuntimeConfig {
   readonly environment: string;
 }
 
+function readWindowConfig(
+  targetWindow?: { __MENTOR_CONFIG__?: MentorRuntimeConfig },
+): MentorRuntimeConfig {
+  if (targetWindow) {
+    return targetWindow.__MENTOR_CONFIG__ ?? {};
+  }
+  if (typeof window === 'undefined') {
+    return {};
+  }
+  return window.__MENTOR_CONFIG__ ?? {};
+}
+
+function readMetaEnv(
+  overrideEnv?: Partial<ImportMetaEnv>,
+): Partial<ImportMetaEnv> {
+  if (overrideEnv) {
+    return overrideEnv;
+  }
+  return (import.meta as { env?: Partial<ImportMetaEnv> }).env ?? {};
+}
+
+function resolveUrl(
+  ...candidates: Array<string | undefined>
+): string {
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed) {
+      return trimmed.replace(/\/+$/, '') || '/';
+    }
+  }
+  return '';
+}
+
 /**
- * Frozen runtime configuration object reading `VITE_*` environment variables
- * with safe local development defaults.
+ * Resolves `RuntimeConfig` from an explicit or global `window.__MENTOR_CONFIG__`
+ * object, falling back to `VITE_*` environment variables and `/api/v1`.
  */
-export const runtimeConfig: Readonly<RuntimeConfig> = Object.freeze({
-  landingUrl: import.meta.env.VITE_LANDING_URL || 'http://localhost:4321',
-  appUrl: import.meta.env.VITE_APP_URL || 'http://localhost:5173',
-  apiGatewayUrl:
-    import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:8080/api/v1',
-  mfeTutoringUrl:
-    import.meta.env.VITE_MFE_TUTORING_URL || 'http://localhost:5174',
-  mfeAdminUrl: import.meta.env.VITE_MFE_ADMIN_URL || 'http://localhost:5175',
-  keycloakUrl: import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8081',
-  keycloakRealm: import.meta.env.VITE_KEYCLOAK_REALM || 'mentor',
-  keycloakClientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'mentor-web',
-  environment: import.meta.env.MODE || 'development',
-});
+export function resolveRuntimeConfig(
+  targetWindow?: { __MENTOR_CONFIG__?: MentorRuntimeConfig },
+  overrideEnv?: Partial<ImportMetaEnv>,
+): Readonly<RuntimeConfig> {
+  const windowConfig = readWindowConfig(targetWindow);
+  const env = readMetaEnv(overrideEnv);
+
+  const resolvedApiBaseUrl = resolveUrl(
+    windowConfig.apiBaseUrl,
+    windowConfig.apiGatewayUrl,
+    env.VITE_API_BASE_URL,
+    env.VITE_API_GATEWAY_URL,
+    '/api/v1',
+  );
+
+  return Object.freeze({
+    landingUrl: resolveUrl(
+      windowConfig.landingUrl,
+      env.VITE_LANDING_URL,
+      'http://localhost:4321',
+    ),
+    appUrl: resolveUrl(
+      windowConfig.appUrl,
+      env.VITE_APP_URL,
+      'http://localhost:5173',
+    ),
+    apiBaseUrl: resolvedApiBaseUrl,
+    apiGatewayUrl: resolvedApiBaseUrl,
+    mfeTutoringUrl: resolveUrl(
+      windowConfig.mfeTutoringUrl,
+      env.VITE_MFE_TUTORING_URL,
+      'http://localhost:5174',
+    ),
+    mfeAdminUrl: resolveUrl(
+      windowConfig.mfeAdminUrl,
+      env.VITE_MFE_ADMIN_URL,
+      'http://localhost:5175',
+    ),
+    keycloakUrl: resolveUrl(
+      env.VITE_KEYCLOAK_URL,
+      'http://localhost:8081',
+    ),
+    keycloakRealm: env.VITE_KEYCLOAK_REALM?.trim() || 'mentor',
+    keycloakClientId: env.VITE_KEYCLOAK_CLIENT_ID?.trim() || 'mentor-web',
+    environment: (env as { MODE?: string }).MODE || 'development',
+  });
+}
+
+/**
+ * Frozen runtime configuration object resolving `window.__MENTOR_CONFIG__` first,
+ * then `VITE_*` environment variables, and finally safe defaults (`/api/v1`).
+ */
+export const runtimeConfig: Readonly<RuntimeConfig> = resolveRuntimeConfig();
