@@ -8,6 +8,8 @@
 interface MentorRuntimeConfig {
   readonly apiBaseUrl?: string;
   readonly apiGatewayUrl?: string;
+  readonly socketOrigin?: string;
+  readonly socketPath?: string;
   readonly landingUrl?: string;
   readonly appUrl?: string;
   readonly mfeTutoringUrl?: string;
@@ -37,6 +39,8 @@ interface ImportMetaEnv {
   readonly VITE_KEYCLOAK_CLIENT_ID?: string;
   readonly VITE_API_URL?: string;
   readonly VITE_GRAPHQL_URL?: string;
+  readonly VITE_SOCKET_ORIGIN?: string;
+  readonly VITE_SOCKET_PATH?: string;
   readonly VITE_WS_URL?: string;
   readonly VITE_STUN_URL?: string;
 }
