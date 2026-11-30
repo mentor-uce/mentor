@@ -1,7 +1,7 @@
 /**
- * Immutable runtime configuration contract for the Mentor Web SPA (MEN-27 / MEN-29).
- * Centralizes all cross-app, API Gateway, and microfrontend URLs so no hardcoded
- * hosts are scattered across components or service modules.
+ * Immutable runtime configuration contract for the Mentor Web SPA (MEN-27 / MEN-28 / MEN-29).
+ * Centralizes all cross-app, API Gateway, microfrontend, and Keycloak OIDC
+ * endpoints so no hardcoded hosts or client identifiers are scattered across modules.
  */
 export interface RuntimeConfig {
   /** Public Astro landing page origin */
@@ -16,6 +16,12 @@ export interface RuntimeConfig {
   readonly mfeTutoringUrl: string;
   /** Remote Admin microfrontend (`mfe-admin`) URL */
   readonly mfeAdminUrl: string;
+  /** Keycloak identity provider base URL */
+  readonly keycloakUrl: string;
+  /** Keycloak realm name for Mentor institutional authentication */
+  readonly keycloakRealm: string;
+  /** Keycloak public OIDC client ID configured for PKCE */
+  readonly keycloakClientId: string;
   /** Active Vite execution mode (e.g., `development`, `production`) */
   readonly environment: string;
 }
@@ -95,6 +101,12 @@ export function resolveRuntimeConfig(
       env.VITE_MFE_ADMIN_URL,
       'http://localhost:5175',
     ),
+    keycloakUrl: resolveUrl(
+      env.VITE_KEYCLOAK_URL,
+      'http://localhost:8081',
+    ),
+    keycloakRealm: env.VITE_KEYCLOAK_REALM?.trim() || 'mentor',
+    keycloakClientId: env.VITE_KEYCLOAK_CLIENT_ID?.trim() || 'mentor-web',
     environment: (env as { MODE?: string }).MODE || 'development',
   });
 }

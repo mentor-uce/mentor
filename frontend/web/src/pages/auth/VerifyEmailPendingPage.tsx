@@ -1,47 +1,70 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertBanner,
   AuthSplitLayout,
   Button,
   StatusBadge,
 } from '../../components';
+import { useAuth, useResendVerificationMutation } from '@/features/identity';
+import { ApiGatewayError } from '@/services/api';
+import { useAppStore } from '@/store';
 
 export interface VerifyEmailPendingPageProps {
-  /** Navigation callback for SPA route transitions */
+  /** Optional navigation callback for standalone usage outside React Router */
   onNavigate?: (path: string) => void;
-  /** Optional institutional email address override; falls back to `?email=` query param */
+  /** Optional institutional email override; falls back to `?email=` or `user?.email` */
   email?: string;
   /** Cooldown duration in seconds between verification email resends */
   cooldownSeconds?: number;
 }
 
 /**
+ * Resolves a clear Spanish error message for resend-verification API failures.
+ */
+function resolveResendErrorMessage(error: ApiGatewayError): string {
+  if (error.statusCode === 429) {
+    return 'Has solicitado demasiados correos seguidos. Espera un momento antes de intentar nuevamente.';
+  }
+  if (error.statusCode === 400) {
+    return error.message || 'El correo institucional no es válido o ya fue verificado.';
+  }
+  if (error.isNetworkError) {
+    return 'No se pudo conectar con el servidor para reenviar el correo.';
+  }
+  return error.message || 'No se pudo reenviar el correo de verificación.';
+}
+
+/**
  * VerifyEmailPendingPage (`/verify-email`)
  *
- * Displays the pending institutional email verification state after registration
- * or when an unverified `@uce.edu.ec` user signs in:
- * - Highlights the target institutional email inside a subtle `hielo` surface box
- * - Provides clear step-by-step instructions to activate the account
- * - Implements a "Reenviar correo de verificación" primary button with async loading
- *   and an anti-spam cooldown timer
- * - Shows a confirmation banner after resending and a safe action to return to login
+ * Connected to `POST /auth/resend-verification` via `useResendVerificationMutation` (MEN-28):
+ * - Reads target `@uce.edu.ec` email from `?email=` query parameter or `useAuth().user?.email`
+ * - Enforces a 60-second anti-spam cooldown timer with `isPending` loading state
+ * - Displays visual confirmation banners on success and handles 429 / 400 / network errors
+ * - Allows authenticated users to sign out or return to `/login`
  */
 export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
   onNavigate,
   email: emailProp,
   cooldownSeconds = 60,
 }) => {
+  const routerNavigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { user, isAuthenticated, logout } = useAuth();
+  const addNotification = useAppStore((state) => state.addNotification);
+  const resendMutation = useResendVerificationMutation();
+
   const targetEmail = useMemo(() => {
     if (emailProp) return emailProp;
-    if (typeof window === 'undefined') return 'usuario@uce.edu.ec';
-    return (
-      new URLSearchParams(window.location.search).get('email') ||
-      'usuario@uce.edu.ec'
-    );
-  }, [emailProp]);
+    const queryEmail = searchParams.get('email');
+    if (queryEmail && queryEmail.trim().length > 0) return queryEmail.trim();
+    if (user?.email) return user.email;
+    return 'usuario@uce.edu.ec';
+  }, [emailProp, searchParams, user?.email]);
 
-  const [isResending, setIsResending] = useState(false);
-  const [resendSuccess, setResendSuccess] = useState(false);
+  const [resendSuccessMsg, setResendSuccessMsg] = useState<string | null>(null);
+  const [resendErrorMsg, setResendErrorMsg] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
 
   // Decrement resend cooldown timer every second while active
@@ -54,23 +77,41 @@ export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
   }, [secondsLeft]);
 
   const handleResend = () => {
-    if (isResending || secondsLeft > 0) return;
-    setIsResending(true);
-    setResendSuccess(false);
+    if (resendMutation.isPending || secondsLeft > 0) return;
+    setResendSuccessMsg(null);
+    setResendErrorMsg(null);
 
-    // Simulate verification email dispatch via identity service
-    window.setTimeout(() => {
-      setIsResending(false);
-      setResendSuccess(true);
-      setSecondsLeft(cooldownSeconds);
-    }, 800);
+    resendMutation.mutate(
+      { email: targetEmail },
+      {
+        onSuccess: (response) => {
+          const msg =
+            response.message ||
+            `Enviamos un nuevo enlace de verificación a ${targetEmail}. Revisa también tu carpeta de correo no deseado.`;
+          setResendSuccessMsg(msg);
+          setSecondsLeft(cooldownSeconds);
+          addNotification({
+            type: 'success',
+            title: 'Correo reenviado',
+            message: `Enlace enviado a ${targetEmail}.`,
+          });
+        },
+        onError: (error) => {
+          setResendErrorMsg(resolveResendErrorMessage(error));
+        },
+      },
+    );
   };
 
-  const handleBackToLogin = () => {
+  const handleSecondaryAction = () => {
+    if (isAuthenticated) {
+      void logout();
+      return;
+    }
     if (onNavigate) {
       onNavigate('/login');
     } else {
-      window.location.assign('/login');
+      routerNavigate('/login');
     }
   };
 
@@ -102,11 +143,20 @@ export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
         </div>
 
         {/* Confirmation Banner after Resend */}
-        {resendSuccess && (
+        {resendSuccessMsg && (
           <AlertBanner
             variant="success"
             title="Correo reenviado"
-            message={`Enviamos un nuevo enlace de verificación a ${targetEmail}. Revisa también tu carpeta de correo no deseado.`}
+            message={resendSuccessMsg}
+          />
+        )}
+
+        {/* API Error Banner (429, 400, network) */}
+        {resendErrorMsg && (
+          <AlertBanner
+            variant="error"
+            title="No se pudo reenviar el correo"
+            message={resendErrorMsg}
           />
         )}
 
@@ -114,7 +164,9 @@ export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
         <ul className="space-y-2 font-sans text-xs text-slate-600">
           <li className="flex items-start gap-2">
             <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-indigo shrink-0" />
-            <span>Abre el mensaje con el asunto <strong>"Confirma tu cuenta en Mentor"</strong>.</span>
+            <span>
+              Abre el mensaje con el asunto <strong>"Confirma tu cuenta en Mentor"</strong>.
+            </span>
           </li>
           <li className="flex items-start gap-2">
             <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-indigo shrink-0" />
@@ -122,18 +174,18 @@ export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
           </li>
         </ul>
 
-        {/* Resend & Return Actions */}
+        {/* Resend & Return/Logout Actions */}
         <div className="space-y-3 pt-1">
           <Button
             type="button"
             variant="primary"
             size="lg"
             fullWidth
-            isLoading={isResending}
+            isLoading={resendMutation.isPending}
             disabled={secondsLeft > 0}
             onClick={handleResend}
           >
-            {isResending
+            {resendMutation.isPending
               ? 'Reenviando correo...'
               : secondsLeft > 0
                 ? `Reenviar disponible en ${secondsLeft}s`
@@ -145,9 +197,9 @@ export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
             variant="outline"
             size="md"
             fullWidth
-            onClick={handleBackToLogin}
+            onClick={handleSecondaryAction}
           >
-            Volver al inicio de sesión
+            {isAuthenticated ? 'Cerrar sesión' : 'Volver al inicio de sesión'}
           </Button>
         </div>
       </div>

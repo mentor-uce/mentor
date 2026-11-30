@@ -1,6 +1,12 @@
 import React from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { GatewayCatalogStatusPanel } from '@/features/catalog';
+import {
+  RequireAuth,
+  RequireRole,
+  RequireVerified,
+  useAuth,
+} from '@/features/identity';
 import { AuthenticatedShellLayout, PublicAuthLayout } from '@/layouts';
 import { MicrofrontendHost } from '@/microfrontends';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -34,10 +40,11 @@ const NotFoundView: React.FC = () => {
 };
 
 /**
- * Initial authenticated dashboard overview linking to identity and microfrontend hosts.
+ * Initial authenticated dashboard overview linking to identity and role-authorized microfrontends.
  */
 const DashboardHomeView: React.FC = () => {
   const navigate = useNavigate();
+  const { hasRole } = useAuth();
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -64,33 +71,37 @@ const DashboardHomeView: React.FC = () => {
           </Button>
         </CardContainer>
 
-        <CardContainer variant="dark" className="p-6 space-y-3">
-          <Badge variant="confirmed" showDot>
-            mfe-tutoring
-          </Badge>
-          <h2 className="font-heading text-lg font-bold text-white">
-            Módulo de Tutorías
-          </h2>
-          <p className="font-sans text-sm text-slate-300">
-            Punto de montaje federado para servicios, horarios y sesiones.
-          </p>
-          <Button variant="outline" size="sm" onClick={() => navigate('/tutor')}>
-            Abrir /tutor
-          </Button>
-        </CardContainer>
+        {hasRole('TUTOR') && (
+          <CardContainer variant="dark" className="p-6 space-y-3">
+            <Badge variant="confirmed" showDot>
+              mfe-tutoring
+            </Badge>
+            <h2 className="font-heading text-lg font-bold text-white">
+              Módulo de Tutorías
+            </h2>
+            <p className="font-sans text-sm text-slate-300">
+              Punto de montaje federado para servicios, horarios y sesiones.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => navigate('/tutor')}>
+              Abrir /tutor
+            </Button>
+          </CardContainer>
+        )}
 
-        <CardContainer variant="elevated" className="p-6 space-y-3">
-          <Badge variant="neutral">mfe-admin</Badge>
-          <h2 className="font-heading text-lg font-bold text-noche">
-            Panel Administrativo
-          </h2>
-          <p className="font-sans text-sm text-slate-600">
-            Punto de montaje federado para moderación, reportes y métricas.
-          </p>
-          <Button variant="outline" size="sm" onClick={() => navigate('/admin')}>
-            Abrir /admin
-          </Button>
-        </CardContainer>
+        {hasRole('ADMIN') && (
+          <CardContainer variant="elevated" className="p-6 space-y-3">
+            <Badge variant="neutral">mfe-admin</Badge>
+            <h2 className="font-heading text-lg font-bold text-noche">
+              Panel Administrativo
+            </h2>
+            <p className="font-sans text-sm text-slate-600">
+              Punto de montaje federado para moderación, reportes y métricas.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => navigate('/admin')}>
+              Abrir /admin
+            </Button>
+          </CardContainer>
+        )}
       </div>
 
       <GatewayCatalogStatusPanel />
@@ -101,10 +112,12 @@ const DashboardHomeView: React.FC = () => {
 /**
  * AppRouter
  *
- * Declarative React Router v6+ route tree for the Mentor Web SPA (MEN-27):
- * - Public entry routes (`/login`, `/register`, `/verify-email`, `/verify-email/callback`, `/unauthorized`)
- * - Authenticated shell routes (`/dashboard`, `/profile`, `/tutor/*`, `/admin/*`)
- * - Default redirect (`/` -> `/login`) and wildcard 404 fallback (`*`)
+ * Protected React Router v6+ hierarchy for the Mentor Web SPA (MEN-27 / MEN-28):
+ * - Public entry routes: `/login`, `/register`, `/verify-email`, `/verify-email/callback`, `/unauthorized`
+ * - Authenticated routes (`RequireAuth`): `/dashboard`, `/profile`
+ * - Verified Tutor routes (`RequireAuth` + `RequireVerified` + `RequireRole(['TUTOR'])`): `/tutor/*`
+ * - Verified Admin routes (`RequireAuth` + `RequireVerified` + `RequireRole(['ADMIN'])`): `/admin/*`
+ * - Default `/` redirect to `/login` and wildcard `*` 404 fallback
  */
 export const AppRouter: React.FC = () => {
   const navigate = useNavigate();
@@ -130,18 +143,30 @@ export const AppRouter: React.FC = () => {
         <Route path="*" element={<NotFoundView />} />
       </Route>
 
-      {/* Authenticated Shell Routes & Microfrontend Hosts */}
-      <Route element={<AuthenticatedShellLayout />}>
-        <Route path="/dashboard" element={<DashboardHomeView />} />
-        <Route path="/profile" element={<ProfilePage onNavigate={navigate} />} />
-        <Route
-          path="/tutor/*"
-          element={<MicrofrontendHost remoteId="mfe-tutoring" />}
-        />
-        <Route
-          path="/admin/*"
-          element={<MicrofrontendHost remoteId="mfe-admin" />}
-        />
+      {/* Authenticated Shell Routes (RequireAuth) */}
+      <Route element={<RequireAuth />}>
+        <Route element={<AuthenticatedShellLayout />}>
+          <Route path="/dashboard" element={<DashboardHomeView />} />
+          <Route path="/profile" element={<ProfilePage onNavigate={navigate} />} />
+
+          {/* Verified Tutor Routes */}
+          <Route element={<RequireVerified />}>
+            <Route element={<RequireRole allowedRoles={['TUTOR']} />}>
+              <Route
+                path="/tutor/*"
+                element={<MicrofrontendHost remoteId="mfe-tutoring" />}
+              />
+            </Route>
+
+            {/* Verified Admin Routes */}
+            <Route element={<RequireRole allowedRoles={['ADMIN']} />}>
+              <Route
+                path="/admin/*"
+                element={<MicrofrontendHost remoteId="mfe-admin" />}
+              />
+            </Route>
+          </Route>
+        </Route>
       </Route>
 
       {/* Default Controlled Redirect */}

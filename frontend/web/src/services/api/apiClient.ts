@@ -9,7 +9,7 @@ import type { ApiRequestOptions } from './contracts';
 
 /**
  * Function returning the active in-memory OIDC access token (or a Promise
- * resolving to it after silent refresh). Kept strictly in memory to prevent XSS theft.
+ * resolving to it after automatic refresh). Kept strictly in memory to prevent XSS token theft.
  */
 export type AuthTokenProvider = () =>
   | string
@@ -72,8 +72,9 @@ export const apiClient: AxiosInstance = axios.create({
 export const httpClient: AxiosInstance = apiClient;
 
 /**
- * Request interceptor: reads the active access token strictly from the in-memory
- * provider and injects `Authorization: Bearer <token>` when present.
+ * Request interceptor: invokes the in-memory token provider (supporting async
+ * pre-request token refresh such as `keycloak.updateToken(30)`) and injects
+ * `Authorization: Bearer <token>` when a valid token is available.
  */
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
