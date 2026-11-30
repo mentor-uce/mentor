@@ -1,6 +1,13 @@
 /**
- * Real-time Socket.IO feature hooks and ping-pong connectivity helpers (MEN-31).
+ * Real-time Socket.IO feature provider, hooks, and diagnostic components (MEN-31).
  */
+export { RealtimeStatusCard } from './components/RealtimeStatusCard';
+export { RealtimeProvider, useRealtime } from './context/RealtimeProvider';
+export type {
+  RealtimeContextValue,
+  RealtimeProviderProps,
+} from './context/RealtimeProvider';
+
 export {
   checkRealtimePingPong,
   useRealtimePingCheck,

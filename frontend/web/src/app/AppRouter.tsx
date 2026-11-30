@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { GatewayCatalogStatusPanel } from '@/features/catalog';
+import { RealtimeStatusCard } from '@/features/realtime';
 import {
   RequireAuth,
   RequireRole,
@@ -105,6 +106,7 @@ const DashboardHomeView: React.FC = () => {
       </div>
 
       <GatewayCatalogStatusPanel />
+      <RealtimeStatusCard />
     </div>
   );
 };
