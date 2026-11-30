@@ -102,11 +102,18 @@ export function resolveRuntimeConfig(
       'http://localhost:5175',
     ),
     keycloakUrl: resolveUrl(
+      windowConfig.keycloakUrl,
       env.VITE_KEYCLOAK_URL,
       'http://localhost:8081',
     ),
-    keycloakRealm: env.VITE_KEYCLOAK_REALM?.trim() || 'mentor',
-    keycloakClientId: env.VITE_KEYCLOAK_CLIENT_ID?.trim() || 'mentor-web',
+    keycloakRealm:
+      windowConfig.keycloakRealm?.trim() ||
+      env.VITE_KEYCLOAK_REALM?.trim() ||
+      'mentor',
+    keycloakClientId:
+      windowConfig.keycloakClientId?.trim() ||
+      env.VITE_KEYCLOAK_CLIENT_ID?.trim() ||
+      'mentor-web',
     environment: (env as { MODE?: string }).MODE || 'development',
   });
 }

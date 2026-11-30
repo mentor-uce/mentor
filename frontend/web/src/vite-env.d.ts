@@ -12,6 +12,9 @@ interface MentorRuntimeConfig {
   readonly appUrl?: string;
   readonly mfeTutoringUrl?: string;
   readonly mfeAdminUrl?: string;
+  readonly keycloakUrl?: string;
+  readonly keycloakRealm?: string;
+  readonly keycloakClientId?: string;
 }
 
 interface Window {
