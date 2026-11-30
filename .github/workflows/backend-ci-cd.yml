@@ -29,6 +29,48 @@ defaults:
     working-directory: backend
 
 jobs:
+  inspect-qa:
+    name: Inspect QA communication configuration
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: qa
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE_BACKEND }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Inspect routing and public runtime settings without exposing credentials
+        run: |
+          aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].{taskDefinition:taskDefinition,loadBalancers:loadBalancers,network:networkConfiguration,desired:desiredCount,running:runningCount}' > service.json
+          cat service.json
+          TASK_DEF=$(jq -r .taskDefinition service.json)
+          aws ecs describe-task-definition --task-definition "$TASK_DEF" --query taskDefinition > task.json
+          jq '{family,containers:[.containerDefinitions[]|{name,image,portMappings,healthCheck,environment:[.environment[]?|select(.name|test("^(SERVER_PORT|SOCKET_IO_.*|CORS_ALLOWED_ORIGINS|KEYCLOAK_ISSUER_URI|KEYCLOAK_JWK_SET_URI|SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_.*)$"))]}]}' task.json
+          for GROUP in $(jq -r '.loadBalancers[].targetGroupArn' service.json); do
+            aws elbv2 describe-target-groups --target-group-arns "$GROUP" > group.json
+            cat group.json
+            aws elbv2 describe-target-health --target-group-arn "$GROUP"
+            for LB in $(jq -r '.TargetGroups[].LoadBalancerArns[]' group.json); do
+              aws elbv2 describe-listeners --load-balancer-arn "$LB" > listeners.json
+              cat listeners.json
+              for LISTENER in $(jq -r '.Listeners[].ListenerArn' listeners.json); do
+                aws elbv2 describe-rules --listener-arn "$LISTENER"
+              done
+            done
+          done
+          for SG in $(jq -r '.network.awsvpcConfiguration.securityGroups[]' service.json); do
+            aws ec2 describe-security-groups --group-ids "$SG" --query 'SecurityGroups[].{GroupId:GroupId,IpPermissions:IpPermissions}'
+          done
+
   # ---------------- CI ----------------
   backend:
     name: Backend (Spring Boot)
