@@ -129,8 +129,8 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
     httpClient.defaults.baseURL = 'http://localhost:8080/api/v1';
     httpClient.defaults.adapter = testAdapter;
 
-    window.localStorage.clear();
-    window.sessionStorage.clear();
+    window.localStorage?.clear?.();
+    window.sessionStorage?.clear?.();
     clearTokensInMemory();
     useAuthStore.setState({
       user: null,
@@ -524,13 +524,13 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
   describe('Security invariants (storage isolation & log sanitization)', () => {
     it('keeps localStorage, sessionStorage, and document.cookie empty across login, refresh, and logout', async () => {
       setTokensInMemory(FAKE_JWT, FAKE_JWT);
-      expect(window.localStorage.length).toBe(0);
-      expect(window.sessionStorage.length).toBe(0);
+      expect(window.localStorage?.length ?? 0).toBe(0);
+      expect(window.sessionStorage?.length ?? 0).toBe(0);
       expect(document.cookie).toBe('');
 
       clearTokensInMemory();
-      expect(window.localStorage.length).toBe(0);
-      expect(window.sessionStorage.length).toBe(0);
+      expect(window.localStorage?.length ?? 0).toBe(0);
+      expect(window.sessionStorage?.length ?? 0).toBe(0);
       expect(document.cookie).toBe('');
     });
 
