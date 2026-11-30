@@ -19,7 +19,7 @@ export interface RequireAuthProps {
  * - Note: Frontend guards enhance UX only and never replace backend API authorization
  */
 export const RequireAuth: React.FC<RequireAuthProps> = ({ children }) => {
-  const { status, isAuthenticated } = useAuth();
+  const { status, isAuthenticated, sessionExpired } = useAuth();
   const location = useLocation();
 
   if (status === 'initializing') {
@@ -32,7 +32,15 @@ export const RequireAuth: React.FC<RequireAuthProps> = ({ children }) => {
 
   if (!isAuthenticated) {
     const currentRoute = `${location.pathname}${location.search}${location.hash}`;
-    return <Navigate to={buildLoginRedirectUrl(currentRoute)} replace />;
+    return (
+      <Navigate
+        to={buildLoginRedirectUrl(
+          currentRoute,
+          sessionExpired ? 'session_expired' : undefined,
+        )}
+        replace
+      />
+    );
   }
 
   return <>{children ?? <Outlet />}</>;

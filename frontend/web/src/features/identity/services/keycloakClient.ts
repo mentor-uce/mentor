@@ -41,3 +41,10 @@ export function initKeycloak(): Promise<boolean> {
   }
   return keycloakInitPromise;
 }
+
+/**
+ * Resets the cached initialization promise so isolated tests can re-run `initKeycloak()`.
+ */
+export function resetKeycloakInitForTests(): void {
+  keycloakInitPromise = null;
+}

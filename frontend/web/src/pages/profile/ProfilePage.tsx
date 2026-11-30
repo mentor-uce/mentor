@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import {
   AlertBanner,
   Button,
@@ -204,6 +204,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       },
     });
   };
+
+  if (profileQuery.isError && profileQuery.error.statusCode === 403) {
+    return <Navigate to="/unauthorized" replace />;
+  }
 
   if (profileQuery.isLoading) {
     return (

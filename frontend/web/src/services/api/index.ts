@@ -6,9 +6,10 @@ export {
   apiClient,
   buildApiRequestConfig,
   httpClient,
+  setAuthFailureHandler,
   setAuthTokenProvider,
 } from './apiClient';
-export type { AuthTokenProvider } from './apiClient';
+export type { AuthFailureHandler, AuthTokenProvider } from './apiClient';
 
 export {
   ApiGatewayError,
@@ -24,4 +25,5 @@ export type {
   CatalogCollectionDto,
   CatalogSubjectDto,
   HelloResponseDto,
+  UserProfileResponseDto,
 } from './contracts';

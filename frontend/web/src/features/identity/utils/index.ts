@@ -3,6 +3,10 @@
  * post-authentication routing) for MEN-28.
  */
 export {
+  sanitizeLogPayload,
+  sanitizeSensitiveText,
+} from './logSanitizer';
+export {
   buildLoginRedirectUrl,
   sanitizeRedirectPath,
 } from './redirectValidator';

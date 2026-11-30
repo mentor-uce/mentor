@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { sanitizeSensitiveText } from '@/features/identity/utils/logSanitizer';
 import type { ApiErrorResponseDto } from './contracts';
 
 /**
@@ -30,7 +31,7 @@ export class ApiGatewayError extends Error {
     isTimeout?: boolean;
     isAborted?: boolean;
   }) {
-    super(params.message);
+    super(sanitizeSensitiveText(params.message));
     this.name = 'ApiGatewayError';
     this.statusCode = params.statusCode;
     this.code = params.code;

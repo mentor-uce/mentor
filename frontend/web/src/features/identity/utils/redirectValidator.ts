@@ -72,9 +72,18 @@ export function sanitizeRedirectPath(
 
 /**
  * Builds an internal `/login` URL carrying a sanitized `redirect` query parameter
- * so unauthenticated users can safely return to their intended SPA destination.
+ * and optional `reason` (e.g. `session_expired`) so unauthenticated users can
+ * safely return to their intended SPA destination.
  */
-export function buildLoginRedirectUrl(targetPath?: string): string {
+export function buildLoginRedirectUrl(
+  targetPath?: string,
+  reason?: string,
+): string {
   const safeTarget = sanitizeRedirectPath(targetPath, DEFAULT_POST_LOGIN_PATH);
-  return `/login?redirect=${encodeURIComponent(safeTarget)}`;
+  const params = new URLSearchParams();
+  if (reason) {
+    params.set('reason', reason);
+  }
+  params.set('redirect', safeTarget);
+  return `/login?${params.toString()}`;
 }

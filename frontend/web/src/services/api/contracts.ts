@@ -63,6 +63,22 @@ export interface ApiErrorResponseDto {
 }
 
 /**
+ * OpenAPI v1 DTO representing the authenticated user's profile (`GET /api/v1/users/me`).
+ * Supports both `emailVerified` and `isVerified` verification flags from backend DTOs.
+ */
+export interface UserProfileResponseDto {
+  readonly id: string;
+  readonly email: string;
+  readonly fullName: string;
+  readonly career?: string | null;
+  readonly roles?: readonly string[];
+  readonly activeRole?: string | null;
+  readonly emailVerified?: boolean;
+  readonly isVerified?: boolean;
+  readonly createdAt?: string;
+}
+
+/**
  * Supported custom request headers permitted by backend CORS configuration
  * (`WebConfiguration.java`).
  */
