@@ -29,9 +29,38 @@ defaults:
     working-directory: backend
 
 jobs:
+  inspect-qa:
+    name: Inspect QA deployment events
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: qa
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE_BACKEND }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Read ECS deployment events without exposing environment values
+        run: |
+          aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].{desired:desiredCount,running:runningCount,pending:pendingCount,deployments:deployments,events:events[:12]}'
+          if TASKS=$(aws ecs list-tasks --cluster "$ECS_CLUSTER" --service-name "$ECS_SERVICE" --desired-status STOPPED --query 'taskArns' --output text); then
+            if [ -n "$TASKS" ]; then
+              aws ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks $TASKS --query 'tasks[].{task:taskArn,stopped:stoppedAt,reason:stoppedReason,containers:containers[].{name:name,status:lastStatus,reason:reason,exitCode:exitCode}}'
+            fi
+          fi
+
   # ---------------- CI ----------------
   backend:
     name: Backend (Spring Boot)
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,6 +101,7 @@ jobs:
 
   docker-compose:
     name: Docker Compose config
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
