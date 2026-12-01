@@ -17,10 +17,10 @@ name: Frontend CI/CD
 on:
   pull_request:
     branches: [develop, main]
-    paths: ['frontend/**', '.github/workflows/frontend-ci-cd.yml', '.github/workflows/frontend-deploy.yml']
+    paths: ['frontend/**', '.github/workflows/frontend-ci-cd.yml', '.github/workflows/frontend-deploy.yml', 'scripts/**']
   push:
     branches: [develop, main]
-    paths: ['frontend/**', '.github/workflows/frontend-ci-cd.yml', '.github/workflows/frontend-deploy.yml']
+    paths: ['frontend/**', '.github/workflows/frontend-ci-cd.yml', '.github/workflows/frontend-deploy.yml', 'scripts/**']
   workflow_dispatch:
 
 concurrency:

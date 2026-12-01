@@ -128,7 +128,7 @@ def verify(repository, image=None):
             require(run(["docker", "exec", backend_id, "id", "-u"]) != "0", "Backend must run as nonroot")
             run(["docker", "exec", backend_id, "sh", "-c", "test ! -f /app/.env"])
             require(request_json(api + "/api/v1/hello")["message"] == "Mentor backend is running", "Hello contract changed")
-            for route in ("/api/v1/auth/me", "/api/v1/payments/status"):
+            for route in ("/api/v1/auth/me", "/api/v1/users/me", "/api/v1/payments/status"):
                 try:
                     request_json(api + route)
                 except urllib.error.HTTPError as error:
@@ -141,11 +141,15 @@ def verify(repository, image=None):
                 me = request_json(api + "/api/v1/auth/me", bearer=token)
                 require(me["username"] == role.lower() + ".local", "Unexpected authenticated identity")
                 require(me["roles"] == (["STUDENT", "TUTOR"] if role == "TUTOR" else [role]), "Unexpected roles")
+                profile = request_json(api + "/api/v1/users/me", bearer=token)
+                require(profile["id"] == me["id"] and profile["email"] == me["email"], "Frontend profile identity mismatch")
+                require(profile["roles"] == me["roles"], "Frontend profile roles mismatch")
+                require(isinstance(profile["emailVerified"], bool), "Frontend verification flag must be boolean")
                 if role == "STUDENT":
                     student = token
             require(request_json(api + "/api/v1/payments/status", bearer=student) ==
                     {"provider": "SIMULATED", "testMode": True, "chargesEnabled": False}, "Payment scaffold contract changed")
-            payload = json.dumps({"url": "http://127.0.0.1:" + mapped_port("backend", 9092) + "/mentor", "token": student})
+            payload = json.dumps({"url": api + "/mentor", "token": student})
             subprocess.run(["node", str(repository / "backend/scripts/socketio-check/check.mjs")],
                            input=payload, text=True, check=True, timeout=20, env=environment)
             print(json.dumps({"dockerfile": "built" if owned_image else "prebuilt image verified", "health": "UP", "composeHealthcheck": "healthy",

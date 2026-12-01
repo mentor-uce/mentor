@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SocketIoHttpTests {
     private static final int PORT = unusedPort();
     @Autowired TestTokenIssuer tokens;
+    @Autowired org.springframework.core.env.Environment environment;
 
     @DynamicPropertySource
     static void socketProperties(DynamicPropertyRegistry registry) {
@@ -84,6 +85,34 @@ class SocketIoHttpTests {
         options.extraHeaders = Map.of("Origin", List.of("http://localhost:5173"));
         options.auth = Map.of("token", tokens.token("STUDENT"));
         rejected(IO.socket("http://127.0.0.1:" + PORT + "/mentor", options));
+    }
+
+    @Test void publicApiPortForwardsAuthenticatedSocketIoWithoutExposingAnotherPort() throws Exception {
+        var options = new IO.Options();
+        options.transports = new String[]{"websocket"};
+        options.reconnection = false;
+        options.forceNew = true;
+        options.timeout = 4000;
+        options.extraHeaders = Map.of("Origin", List.of("http://localhost:5173"));
+        options.auth = Map.of("token", tokens.token("STUDENT"));
+        var client = IO.socket("http://127.0.0.1:" + environment.getRequiredProperty("local.server.port") + "/mentor", options);
+        var pong = new CompletableFuture<Object>();
+        var error = new CompletableFuture<Object>();
+        client.on("pong", args -> pong.complete(args[0]));
+        client.on(Socket.EVENT_CONNECT_ERROR, args -> error.complete(args[0]));
+        client.on(Socket.EVENT_CONNECT, args -> client.emit("ping", "hello"));
+        try {
+            client.connect();
+            assertEquals("pong", CompletableFuture.anyOf(pong, error).get(8, TimeUnit.SECONDS));
+        } finally { client.disconnect(); client.close(); }
+
+        for (var auth : List.of(Map.<String, String>of(), Map.of("token", "invalid-token"))) {
+            options.auth = auth;
+            rejected(IO.socket("http://127.0.0.1:" + environment.getRequiredProperty("local.server.port") + "/mentor", options));
+        }
+        options.auth = Map.of("token", tokens.token("STUDENT"));
+        options.extraHeaders = Map.of("Origin", List.of("https://untrusted.invalid"));
+        rejected(IO.socket("http://127.0.0.1:" + environment.getRequiredProperty("local.server.port") + "/mentor", options));
     }
 
     private Socket client(String token, String origin, String path) throws Exception {

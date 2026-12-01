@@ -30,9 +30,13 @@ jobs:
       CLOUDFRONT_DISTRIBUTION_LANDING: ${{ vars.CLOUDFRONT_DISTRIBUTION_LANDING }}
       MENTOR_API_BASE_URL: ${{ vars.MENTOR_API_BASE_URL }}
       MENTOR_KEYCLOAK_URL: ${{ vars.MENTOR_KEYCLOAK_URL }}
+      MENTOR_SOCKET_ORIGIN: ${{ vars.MENTOR_SOCKET_ORIGIN }}
+      MENTOR_SOCKET_PATH: ${{ vars.MENTOR_SOCKET_PATH }}
       MENTOR_APP_URL: ${{ vars.MENTOR_APP_URL }}
       MENTOR_LANDING_URL: ${{ vars.MENTOR_LANDING_URL }}
     steps:
+      - uses: actions/checkout@v4
+
       - name: Check the AWS configuration
         id: cfg
         run: |
@@ -46,7 +50,6 @@ jobs:
       - name: Download the web build
         if: steps.cfg.outputs.configured == 'true'
         uses: actions/download-artifact@v4
-        continue-on-error: true
         with:
           name: web-dist-${{ github.sha }}
           path: dist-web
@@ -54,7 +57,6 @@ jobs:
       - name: Download the landing build
         if: steps.cfg.outputs.configured == 'true'
         uses: actions/download-artifact@v4
-        continue-on-error: true
         with:
           name: landing-dist-${{ github.sha }}
           path: dist-landing
@@ -66,33 +68,16 @@ jobs:
           role-to-assume: ${{ env.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.configured == 'true'
+        with:
+          node-version: '24'
+
       - name: Write the runtime config (config.js) for this environment
         if: steps.cfg.outputs.configured == 'true'
         run: |
-          # The web app and the landing read window.__MENTOR_CONFIG__ from /config.js.
-          # The values are public (no secrets) and come from the environment variables,
-          # so the same build serves qa and production.
-          if [ -d dist-web ] && [ -n "$MENTOR_API_BASE_URL" ] && [ -n "$MENTOR_KEYCLOAK_URL" ]; then
-            cat > dist-web/config.js <<EOF
-          window.__MENTOR_CONFIG__ = Object.freeze({
-            apiBaseUrl: "$MENTOR_API_BASE_URL",
-            keycloakUrl: "$MENTOR_KEYCLOAK_URL",
-            keycloakRealm: "mentor",
-            keycloakClientId: "mentor-web",
-            landingUrl: "$MENTOR_LANDING_URL"
-          });
-          EOF
-            echo "Wrote dist-web/config.js"
-          fi
-          if [ -d dist-landing ] && [ -n "$MENTOR_APP_URL" ]; then
-            cat > dist-landing/config.js <<EOF
-          window.__MENTOR_CONFIG__ = Object.freeze({
-            appUrl: "$MENTOR_APP_URL",
-            webAppBaseUrl: "$MENTOR_APP_URL"
-          });
-          EOF
-            echo "Wrote dist-landing/config.js"
-          fi
+          test -n "$S3_BUCKET_WEB" && test -n "$S3_BUCKET_LANDING"
+          node scripts/write-runtime-config.mjs dist-web dist-landing
 
       - name: Publish the web app
         if: steps.cfg.outputs.configured == 'true'
@@ -117,3 +102,8 @@ jobs:
           else
             echo "No landing build or S3_BUCKET_LANDING is not set. Skipping the landing page."
           fi
+
+
+      - name: Verify published web runtime configuration
+        if: steps.cfg.outputs.configured == 'true'
+        run: node scripts/verify-qa-communication.mjs frontend
