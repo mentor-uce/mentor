@@ -1,0 +1,59 @@
+name: Full-stack integration
+
+# Starts the real stack (PostgreSQL, MongoDB, Redis, Keycloak, backend and web app) with
+# docker-compose.ci.yml and checks that the pieces talk to each other.
+# Runs on every Pull Request to develop or main, so it can be used as a required check.
+# The end-to-end tests (Playwright) are added to this job in the next branch (MEN-74).
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: fullstack-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  COMPOSE: docker compose -f docker-compose.ci.yml --env-file scripts/ci/ci.env
+
+jobs:
+  fullstack-integration:
+    name: Full-stack integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate docker-compose.ci.yml
+        run: $COMPOSE config --quiet
+
+      - name: Build and start the stack
+        run: $COMPOSE up -d --build
+
+      - name: Wait for every service
+        run: bash scripts/ci/wait-for-stack.sh 300
+
+      - name: Check the Keycloak realm and test users
+        run: |
+          set -a; source scripts/ci/ci.env; set +a
+          bash scripts/ci/check-keycloak-seed.sh
+
+      - name: Smoke test frontend and backend
+        run: |
+          set -euo pipefail
+          status=$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://localhost:5173' http://localhost:8080/api/v1/hello)
+          [ "$status" = "200" ] || { echo "GET /api/v1/hello returned $status"; exit 1; }
+          origin=$(curl -s -D - -o /dev/null -H 'Origin: http://localhost:5173' http://localhost:8080/api/v1/hello | tr -d '\r' | awk 'tolower($1)=="access-control-allow-origin:" {print $2}')
+          [ "$origin" = "http://localhost:5173" ] || { echo "Unexpected CORS origin: '$origin'"; exit 1; }
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/auth/me)
+          [ "$status" = "401" ] || { echo "GET /api/v1/auth/me without token returned $status, expected 401"; exit 1; }
+          curl -fsS http://localhost:5173/config.js | grep -q keycloakUrl
+          echo "Smoke test passed."
+
+      - name: Stop the stack and delete its volumes
+        if: always()
+        run: $COMPOSE down -v --remove-orphans
