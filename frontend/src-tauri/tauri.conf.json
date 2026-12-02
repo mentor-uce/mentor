@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Mentor",
   "version": "0.1.0",
-  "identifier": "com.tauri.dev",
+  "identifier": "ec.edu.uce.mentor",
   "build": {
     "frontendDist": "../web/dist",
     "devUrl": "http://localhost:5173",
@@ -13,10 +13,12 @@
     "windows": [
       {
         "title": "Mentor",
-        "width": 800,
-        "height": 600,
+        "width": 1280,
+        "height": 800,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "minWidth": 960,
+        "minHeight": 640
       }
     ],
     "security": {
