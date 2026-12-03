@@ -137,3 +137,85 @@ SPA and backend must already be running on the documented local ports. The
 debugging arguments apply to the development process only and are not included
 in the release configuration. See the
 [official WebView2 testing guide](https://playwright.dev/docs/webview2).
+## Mobile Setup (Tauri Android)
+
+Android reuses the SPA in `web/` and the shared native workspace in
+`src-tauri/`. Mobile commands run from the repository root, like the desktop
+ones.
+
+### Mobile prerequisites
+
+- Every desktop prerequisite listed above, including the Rust toolchain.
+- [Android Studio](https://developer.android.com/studio) with these packages
+  installed from **More Actions > SDK Manager**:
+  - **SDK Platforms**: the latest stable Android SDK Platform.
+  - **SDK Tools**: Android SDK Build-Tools, Android SDK Command-line Tools
+    (latest), Android SDK Platform-Tools and NDK (Side by side).
+- Java: the JetBrains Runtime bundled with Android Studio (`jbr`). A separate
+  JDK installation is not required.
+- A physical Android device with USB debugging enabled, or an emulator created
+  from Android Studio.
+
+See the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for
+the full Android requirements.
+
+### Android environment variables
+
+Tauri locates the Android toolchain through these user variables:
+
+| Variable | Windows value |
+| --- | --- |
+| `JAVA_HOME` | `C:\Program Files\Android\Android Studio\jbr` |
+| `ANDROID_HOME` | `%LOCALAPPDATA%\Android\Sdk` |
+| `NDK_HOME` | `%ANDROID_HOME%\ndk\<installed version>` |
+
+Set them from PowerShell and reopen the terminal afterwards:
+
+```powershell
+[System.Environment]::SetEnvironmentVariable("JAVA_HOME", "C:\Program Files\Android\Android Studio\jbr", "User")
+[System.Environment]::SetEnvironmentVariable("ANDROID_HOME", "$env:LOCALAPPDATA\Android\Sdk", "User")
+$ndk = (Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\ndk" | Select-Object -Last 1).FullName
+[System.Environment]::SetEnvironmentVariable("NDK_HOME", $ndk, "User")
+```
+
+Confirm that each variable prints a path:
+
+```powershell
+echo $env:JAVA_HOME
+echo $env:ANDROID_HOME
+echo $env:NDK_HOME
+```
+
+### Android Rust targets
+
+```powershell
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+```
+
+`aarch64-linux-android` serves physical devices and `x86_64-linux-android`
+serves the emulator. The remaining two targets complete the default multi-ABI
+build.
+
+### Mobile commands
+
+Run these commands from the repository root:
+
+```powershell
+npm --prefix frontend run tauri -- info
+npm --prefix frontend run tauri -- android init
+npm --prefix frontend run tauri -- android dev
+npm --prefix frontend run tauri -- android build
+```
+
+`tauri info` reports the detected Android SDK, NDK and Java installations.
+`android init` generates the native Android project from the shared
+`src-tauri` workspace.
+
+Before running on a physical device, confirm that it is listed as authorized:
+
+```powershell
+& "$env:ANDROID_HOME\platform-tools\adb.exe" devices
+```
+
+If Windows reports a symlink privilege error during a mobile build, enable
+**Developer Mode** in the Windows settings and run the command again.
