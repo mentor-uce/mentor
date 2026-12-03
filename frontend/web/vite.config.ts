@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react';
  * prepared for future monorepo shared design-system package consumption).
  */
 export default defineConfig({
+  clearScreen: false,
   plugins: [react()],
   resolve: {
     alias: {
@@ -19,5 +20,6 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    strictPort: true,
   },
 });
