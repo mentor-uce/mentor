@@ -101,3 +101,39 @@ Only source configuration, code, lockfiles and reviewed assets belong in git.
 
 Native window and backend connectivity evidence is recorded only after an actual
 local execution. A successful web build alone does not validate native startup.
+
+### Native connectivity acceptance
+
+The Windows acceptance check connects to the running Tauri application's own
+WebView2 test endpoint. It verifies the native bridge, rendered SPA and the real
+gateway adapter's HTTP 200 response from `/api/v1/hello`, including CORS.
+It does not mock the API or substitute a separate browser for the native window.
+
+Enable the loopback debugging endpoint only for this local development check:
+
+```powershell
+$previousBrowserArguments = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+$previousUserDataFolder = $env:WEBVIEW2_USER_DATA_FOLDER
+try {
+  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9225 --remote-debugging-address=127.0.0.1"
+  $env:WEBVIEW2_USER_DATA_FOLDER = "$env:TEMP\mentor-desktop-test-profile"
+  npm --prefix frontend run desktop:dev
+} finally {
+  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $previousBrowserArguments
+  $env:WEBVIEW2_USER_DATA_FOLDER = $previousUserDataFolder
+}
+```
+
+From a second terminal at the repository root, run:
+
+```powershell
+npm --prefix frontend run desktop:verify
+```
+
+The check writes a WebView screenshot and JSON connectivity evidence under
+`frontend/.desktop-evidence/`, which is ignored. Override the output location
+with `MENTOR_DESKTOP_EVIDENCE_DIR` when collecting task evidence. The development
+SPA and backend must already be running on the documented local ports. The
+debugging arguments apply to the development process only and are not included
+in the release configuration. See the
+[official WebView2 testing guide](https://playwright.dev/docs/webview2).
