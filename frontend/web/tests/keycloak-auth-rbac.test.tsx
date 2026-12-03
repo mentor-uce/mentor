@@ -298,18 +298,25 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
     });
 
     it('cleans up local session and navigates to /login if keycloakClient.logout fails', async () => {
-      vi.spyOn(keycloakClient, 'init').mockImplementation(async () => {
-        keycloakClient.authenticated = true;
-        keycloakClient.token = FAKE_JWT;
-        keycloakClient.idToken = FAKE_JWT;
-        keycloakClient.tokenParsed = {
-          sub: 'user-1',
-          email: 'student@uce.edu.ec',
-          name: 'Ana Torres',
-          email_verified: true,
-        };
-        return true;
-      });
+      vi.spyOn(keycloakClient, 'init')
+        .mockImplementationOnce(async () => {
+          keycloakClient.authenticated = true;
+          keycloakClient.token = FAKE_JWT;
+          keycloakClient.idToken = FAKE_JWT;
+          keycloakClient.tokenParsed = {
+            sub: 'user-1',
+            email: 'student@uce.edu.ec',
+            name: 'Ana Torres',
+            email_verified: true,
+          };
+          return true;
+        })
+        .mockImplementation(async () => {
+          // After a failed logout the local token is cleared, so a
+          // re-initialization must not report an authenticated session.
+          keycloakClient.authenticated = false;
+          return false;
+        });
 
       keycloakClient.logout = vi
         .fn()
@@ -341,6 +348,11 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
           'auth:student@uce.edu.ec',
         );
       });
+
+      // Drop the cached init promise so that the re-run triggered by the
+      // post-logout navigation calls the mocked init (which now reports
+      // an unauthenticated session) instead of reusing the cached `true`.
+      resetKeycloakInitForTests();
 
       screen.getByRole('button', { name: 'Sign out' }).click();
 
