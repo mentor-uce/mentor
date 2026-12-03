@@ -47,8 +47,14 @@ export async function loginWithPkce(browser: Browser, request: APIRequestContext
     // The redirect target is only needed to read the authorization code from its URL.
     let callbackUrl = '';
     await page.route(`${WEB_ORIGIN}/**`, async (route) => {
-      callbackUrl = route.request().url();
-      await route.fulfill({ status: 200, contentType: 'text/plain', body: 'callback captured' });
+      const url = route.request().url();
+      if (new URL(url).pathname === '/e2e-callback') {
+        callbackUrl = url;
+        await route.fulfill({ status: 200, contentType: 'text/plain', body: 'callback captured' });
+      } else {
+        // The Keycloak login theme also loads assets from the web origin: let them through.
+        await route.continue();
+      }
     });
 
     await page.goto(authUrl.toString());
