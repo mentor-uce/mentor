@@ -10,15 +10,15 @@ export async function prepareDesktopBuild({ directory, env }) {
   try { fileEnv = parseEnv(await readFile(join(directory, '.env.desktop.local'), 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const combined = { ...fileEnv, ...env };
-  const security = createDesktopSecurity(combined, { allowLoopback: combined.MENTOR_DESKTOP_LOCAL_ACCEPTANCE === '1' });
+  const { csp, endpoints } = createDesktopSecurity(combined, { allowLoopback: combined.MENTOR_DESKTOP_LOCAL_ACCEPTANCE === '1' });
   for (const key of ['VITE_KEYCLOAK_REALM', 'VITE_KEYCLOAK_CLIENT_ID']) {
     if (!combined[key]?.trim() || !/^[\w.-]+$/.test(combined[key])) throw new Error(`${key} must be set to the configured public Keycloak value`);
   }
   const socketPath = combined.VITE_SOCKET_PATH || '/socket.io';
   if (!/^\/[\w./-]+$/.test(socketPath) || socketPath.startsWith('//')) throw new Error('VITE_SOCKET_PATH must be an absolute path without a host, query or fragment');
   const buildEnv = {
-    ...combined, VITE_APP_URL: DESKTOP_ORIGIN, VITE_LANDING_URL: DESKTOP_ORIGIN,
-    VITE_API_GATEWAY_URL: combined.VITE_API_BASE_URL, VITE_SOCKET_PATH: socketPath,
+    ...combined, ...endpoints, VITE_APP_URL: DESKTOP_ORIGIN, VITE_LANDING_URL: DESKTOP_ORIGIN,
+    VITE_API_GATEWAY_URL: endpoints.VITE_API_BASE_URL, VITE_SOCKET_PATH: socketPath,
   };
   const output = join(directory, '.desktop-build');
   await mkdir(output, { recursive: true });
@@ -26,7 +26,7 @@ export async function prepareDesktopBuild({ directory, env }) {
   const configPath = join(invocation, 'tauri.release.json');
   await writeFile(configPath, JSON.stringify({
     build: { frontendDist: '../web/dist-desktop', beforeBuildCommand: 'npm --prefix web run build -- --mode desktop' },
-    app: { security },
+    app: { security: { csp } },
   }, null, 2));
   return { configPath, env: buildEnv };
 }
