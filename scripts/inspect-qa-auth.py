@@ -10,7 +10,7 @@ def aws(*arguments):
 
 
 cluster = os.environ["ECS_CLUSTER"]
-services = aws("ecs", "list-services", "--cluster", cluster)["serviceArns"]
+services = [os.environ["ECS_SERVICE"]]
 for start in range(0, len(services), 10):
     for service in aws("ecs", "describe-services", "--cluster", cluster, "--services", *services[start:start+10])["services"]:
         task = aws("ecs", "describe-task-definition", "--task-definition", service["taskDefinition"])["taskDefinition"]
