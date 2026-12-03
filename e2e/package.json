@@ -1,0 +1,17 @@
+{
+  "name": "mentor-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "End-to-end tests for the full Mentor stack (REST, CORS, Keycloak PKCE login, Socket.IO).",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.0",
+    "@types/node": "22.10.2",
+    "socket.io-client": "4.8.1",
+    "typescript": "5.7.2"
+  }
+}
