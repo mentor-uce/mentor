@@ -14,6 +14,16 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Release signing is enabled only when all MENTOR_ANDROID_* variables are defined (see frontend/README.md).
+val releaseKeystorePath: String? = System.getenv("MENTOR_ANDROID_KEYSTORE_PATH")
+val releaseKeystorePassword: String? = System.getenv("MENTOR_ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias: String? = System.getenv("MENTOR_ANDROID_KEY_ALIAS")
+val releaseKeyPassword: String? = System.getenv("MENTOR_ANDROID_KEY_PASSWORD")
+val hasReleaseKeystore = !releaseKeystorePath.isNullOrBlank() &&
+    !releaseKeystorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
 android {
     compileSdk = 37
     namespace = "ec.edu.uce.mentor"
@@ -24,6 +34,16 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -40,6 +60,9 @@ android {
             }
         }
         getByName("release") {
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                enable = true
             }

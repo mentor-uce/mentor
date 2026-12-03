@@ -203,9 +203,18 @@ Run these commands from the repository root:
 ```powershell
 npm --prefix frontend run tauri -- info
 npm --prefix frontend run tauri -- android init
-npm --prefix frontend run tauri -- android dev
-npm --prefix frontend run tauri -- android build
+npm --prefix frontend run android:dev
+npm --prefix frontend run android:build
+npm --prefix frontend run android:build:debug
 ```
+
+| Script | Purpose |
+| --- | --- |
+| `android:dev` | Runs the SPA on a connected device or emulator with hot reload |
+| `android:build` | Release build (APK and AAB); signed only when the signing variables are set |
+| `android:build:debug` | Debug APK signed with the default Android debug key, installable on any device |
+
+For a physical device on the same network, pass the host flag so Vite binds to the LAN address: `npm --prefix frontend run android:dev -- --host`.
 
 `tauri info` reports the detected Android SDK, NDK and Java installations.
 `android init` generates the native Android project from the shared
@@ -219,3 +228,31 @@ Before running on a physical device, confirm that it is listed as authorized:
 
 If Windows reports a symlink privilege error during a mobile build, enable
 **Developer Mode** in the Windows settings and run the command again.
+
+### Android signing
+
+Debug builds are signed automatically with the default Android debug key. Release builds are signed only when all the variables below are defined; otherwise the release APK is produced unsigned and cannot be installed.
+
+| Variable | Meaning |
+| --- | --- |
+| `MENTOR_ANDROID_KEYSTORE_PATH` | Absolute path to the `.jks` keystore, stored outside the repository |
+| `MENTOR_ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `MENTOR_ANDROID_KEY_ALIAS` | Alias of the signing key |
+| `MENTOR_ANDROID_KEY_PASSWORD` | Password of the signing key |
+
+Create a keystore outside the repository with the JDK bundled in Android Studio:
+
+```powershell
+& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v -keystore "C:\keys\mentor-release.jks" -alias mentor-release -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Define the variables in the current PowerShell session before running `android:build`:
+
+```powershell
+$env:MENTOR_ANDROID_KEYSTORE_PATH = "C:\keys\mentor-release.jks"
+$env:MENTOR_ANDROID_KEYSTORE_PASSWORD = "<keystore password>"
+$env:MENTOR_ANDROID_KEY_ALIAS = "mentor-release"
+$env:MENTOR_ANDROID_KEY_PASSWORD = "<key password>"
+```
+
+`frontend/.env.example` lists the placeholders. Keystores (`*.jks`, `*.keystore`), packages (`*.apk`, `*.aab`) and `.env.*` files are ignored by Git; never commit them. In CI, store the values as repository secrets.
