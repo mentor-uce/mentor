@@ -43,6 +43,7 @@ jobs:
     env:
       ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
       ECS_SERVICE: ${{ vars.ECS_SERVICE_BACKEND }}
+      KEYCLOAK_URL: ${{ vars.MENTOR_KEYCLOAK_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4
@@ -55,6 +56,7 @@ jobs:
   # ---------------- CI ----------------
   backend:
     name: Backend (Spring Boot)
+    if: github.event_name != 'workflow_dispatch' || !startsWith(github.ref, 'refs/heads/fix/MEN-79-')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

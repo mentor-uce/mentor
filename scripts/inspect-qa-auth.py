@@ -2,6 +2,8 @@
 import json
 import os
 import subprocess
+import urllib.request
+import urllib.parse
 
 
 def aws(*arguments):
@@ -18,4 +20,23 @@ for start in range(0, len(services), 10):
             print(json.dumps({"service": service["serviceName"], "container": container["name"],
                 "image": container["image"],
                 "environmentNames": sorted(item["name"] for item in container.get("environment", [])),
-                "secretNames": sorted(item["name"] for item in container.get("secrets", []))}))
+                "secretNames": sorted(item["name"] for item in container.get("secrets", [])),
+                "mountCount": len(container.get("mountPoints", []))}))
+            if container["name"] == "keycloak":
+                environment = {item["name"]: item["value"] for item in container.get("environment", [])}
+                reference = next(item["valueFrom"] for item in container["secrets"] if item["name"] == "KC_BOOTSTRAP_ADMIN_PASSWORD")
+                try:
+                    parts = reference.split(":")
+                    secret_arn = ":".join(parts[:7])
+                    value = aws("secretsmanager", "get-secret-value", "--secret-id", secret_arn)["SecretString"]
+                    if len(parts) > 7 and parts[7]:
+                        value = json.loads(value)[parts[7]]
+                    body = urllib.parse.urlencode({"grant_type": "password", "client_id": "admin-cli",
+                        "username": environment["KC_BOOTSTRAP_ADMIN_USERNAME"], "password": value}).encode()
+                    endpoint = os.environ["KEYCLOAK_URL"].rstrip("/") + "/realms/master/protocol/openid-connect/token"
+                    with urllib.request.urlopen(urllib.request.Request(endpoint, body), timeout=20) as response:
+                        assert json.load(response).get("access_token")
+                    print("Keycloak operator credentials resolved from AWS and authentication verified; no values disclosed")
+                except Exception as failure:
+                    print("Keycloak operator access check failed: " + type(failure).__name__)
+                    raise SystemExit(1)
