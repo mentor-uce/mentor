@@ -22,6 +22,13 @@
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- Deep link used as the OAuth redirect scheme: ec.edu.uce.mentor://auth -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ec.edu.uce.mentor" android:host="auth" />
+            </intent-filter>
         </activity>
 
         <provider
