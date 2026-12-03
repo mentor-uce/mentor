@@ -3,7 +3,8 @@ name: Full-stack integration
 # Starts the real stack (PostgreSQL, MongoDB, Redis, Keycloak, backend and web app) with
 # docker-compose.ci.yml and checks that the pieces talk to each other.
 # Runs on every Pull Request to develop or main, so it can be used as a required check.
-# The end-to-end tests (Playwright) are added to this job in the next branch (MEN-74).
+# After the smoke test, the Playwright end-to-end tests in e2e/ check REST + CORS, the Keycloak
+# PKCE login with /api/v1/auth/me, and the Socket.IO ping/pong (MEN-74).
 
 on:
   pull_request:
@@ -54,6 +55,23 @@ jobs:
           curl -fsS http://localhost:5173/config.js | grep -q keycloakUrl
           echo "Smoke test passed."
 
+      - name: Set up Node.js for the E2E tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install E2E dependencies and Chromium
+        working-directory: e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        working-directory: e2e
+        run: |
+          set -a; source ../scripts/ci/ci.env; set +a
+          npx playwright test
+
       - name: Collect container logs and status
         if: failure()
         run: |
@@ -72,8 +90,8 @@ jobs:
           name: fullstack-diagnostics
           path: |
             ci-diagnostics/
-            frontend/web/playwright-report/
-            frontend/web/test-results/
+            e2e/playwright-report/
+            e2e/test-results/
           if-no-files-found: ignore
           retention-days: 7
 
