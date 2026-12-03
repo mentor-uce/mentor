@@ -11,7 +11,7 @@ const endpoints = {
 test('release CSP admits exact API, identity and websocket origins without broad network access', () => {
   const { csp } = createDesktopSecurity(endpoints);
   assert.deepEqual(csp['connect-src'], ["'self'", 'ipc:', 'http://ipc.localhost', 'https://api.mentor.example', 'https://identity.mentor.example', 'https://socket.mentor.example', 'wss://socket.mentor.example']);
-  assert.deepEqual(csp['frame-src'], ['https://identity.mentor.example']);
+  assert.deepEqual(csp['frame-src'], ["'self'", 'https://identity.mentor.example']);
   assert.deepEqual(csp['object-src'], ["'none'"]);
   assert.deepEqual(csp['script-src'], ["'self'"]);
   assert(!Object.values(csp).flat().some((source) => ['*', 'https:', 'http:', "'unsafe-eval'"].includes(source)));

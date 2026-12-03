@@ -27,7 +27,7 @@ export function createDesktopSecurity(env, options = {}) {
       'font-src': ["'self'", 'https://fonts.gstatic.com'],
       'img-src': ["'self'", 'data:', 'blob:'],
       'connect-src': [...new Set(["'self'", 'ipc:', 'http://ipc.localhost', api.origin, identity.origin, socket.origin, websocket.origin])],
-      'frame-src': [identity.origin],
+      'frame-src': ["'self'", identity.origin],
       'object-src': ["'none'"],
       'base-uri': ["'self'"],
       'form-action': ["'self'", identity.origin],
