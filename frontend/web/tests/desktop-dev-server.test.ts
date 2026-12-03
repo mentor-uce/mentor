@@ -14,12 +14,13 @@ it('rejects an occupied desktop dev port instead of opening the SPA on a differe
   let vite: ViteDevServer | undefined;
   const cacheDir = mkdtempSync(join(tmpdir(), 'mentor-desktop-vite-test-'));
   try {
+    const config = await webConfig({ command: 'serve', mode: 'development' });
     vite = await createViteServer({
-      ...webConfig,
+      ...config,
       configFile: false,
       cacheDir,
       logLevel: 'silent',
-      server: { ...webConfig.server, host: '127.0.0.1', port: address.port },
+      server: { ...config.server, host: '127.0.0.1', port: address.port },
     });
     await expect(vite.listen()).rejects.toThrow(/already in use/);
   } finally {

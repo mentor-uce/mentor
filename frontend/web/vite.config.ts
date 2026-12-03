@@ -10,8 +10,9 @@ const tauriDevHost = process.env.TAURI_DEV_HOST;
  * Configures clean path aliases (`@/*` for local source and `@design-system/*`
  * prepared for future monorepo shared design-system package consumption).
  */
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   clearScreen: false,
+  build: { outDir: mode === 'desktop' ? 'dist-desktop' : 'dist' },
   plugins: [react()],
   resolve: {
     alias: {
@@ -35,4 +36,4 @@ export default defineConfig({
         }
       : {}),
   },
-});
+}));

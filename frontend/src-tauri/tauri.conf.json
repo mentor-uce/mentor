@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Mentor",
         "width": 1280,
         "height": 800,
@@ -27,6 +28,10 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Mentor UCE",
+    "shortDescription": "Mentor peer tutoring desktop application",
+    "longDescription": "Mentor connects UCE students through peer tutoring and shared learning.",
+    "category": "Education",
     "targets": "all",
     "icon": [
       "icons/32x32.png",
