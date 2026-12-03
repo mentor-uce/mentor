@@ -26,11 +26,14 @@ for start in range(0, len(services), 10):
                 environment = {item["name"]: item["value"] for item in container.get("environment", [])}
                 reference = next(item["valueFrom"] for item in container["secrets"] if item["name"] == "KC_BOOTSTRAP_ADMIN_PASSWORD")
                 try:
-                    parts = reference.split(":")
-                    secret_arn = ":".join(parts[:7])
-                    value = aws("secretsmanager", "get-secret-value", "--secret-id", secret_arn)["SecretString"]
-                    if len(parts) > 7 and parts[7]:
-                        value = json.loads(value)[parts[7]]
+                    if ":secretsmanager:" in reference:
+                        parts = reference.split(":")
+                        secret_arn = ":".join(parts[:7])
+                        value = aws("secretsmanager", "get-secret-value", "--secret-id", secret_arn)["SecretString"]
+                        if len(parts) > 7 and parts[7]:
+                            value = json.loads(value)[parts[7]]
+                    else:
+                        value = aws("ssm", "get-parameter", "--name", reference, "--with-decryption")["Parameter"]["Value"]
                     body = urllib.parse.urlencode({"grant_type": "password", "client_id": "admin-cli",
                         "username": environment["KC_BOOTSTRAP_ADMIN_USERNAME"], "password": value}).encode()
                     endpoint = os.environ["KEYCLOAK_URL"].rstrip("/") + "/realms/master/protocol/openid-connect/token"
