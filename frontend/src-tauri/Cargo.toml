@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Mentor desktop application"
 authors = ["Cristopher Alquinga"]
 license = ""
-repository = ""
+repository = "https://github.com/mentor-uce/mentor"
 edition = "2024"
 rust-version = "1.92"
 
