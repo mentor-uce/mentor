@@ -1,0 +1,98 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { test as base, expect, type APIRequestContext, type Browser } from '@playwright/test';
+
+// Addresses published by docker-compose.ci.yml. They can be overridden for a local run.
+export const API_URL = process.env.E2E_API_URL ?? 'http://localhost:8080';
+export const WEB_ORIGIN = process.env.E2E_WEB_ORIGIN ?? 'http://localhost:5173';
+export const KEYCLOAK_URL = process.env.E2E_KEYCLOAK_URL ?? 'http://localhost:8081';
+export const SOCKET_URL = process.env.E2E_SOCKET_URL ?? 'http://localhost:9092';
+export const REALM = process.env.KEYCLOAK_REALM ?? 'mentor';
+export const CLIENT_ID = 'mentor-web';
+
+export const TEST_USER = 'student.local';
+// Throwaway value from scripts/ci/ci.env (the workflow exports it before running the tests).
+const TEST_PASSWORD = process.env.MENTOR_TEST_STUDENT_PASSWORD;
+
+const base64Url = (data: Buffer): string => data.toString('base64url');
+
+/**
+ * Real Authorization Code + PKCE (S256) login against Keycloak, driven by a browser:
+ * the Keycloak form is filled in, the redirect back to the web app is captured, and the
+ * code is exchanged for an access token with the code verifier. Returns the access token.
+ */
+export async function loginWithPkce(browser: Browser, request: APIRequestContext): Promise<string> {
+  if (!TEST_PASSWORD) {
+    throw new Error('MENTOR_TEST_STUDENT_PASSWORD is not set. Run with: set -a; source scripts/ci/ci.env; set +a');
+  }
+
+  const verifier = base64Url(randomBytes(48));
+  const challenge = base64Url(createHash('sha256').update(verifier).digest());
+  const state = base64Url(randomBytes(12));
+  const redirectUri = `${WEB_ORIGIN}/e2e-callback`;
+
+  const authUrl = new URL(`${KEYCLOAK_URL}/realms/${REALM}/protocol/openid-connect/auth`);
+  authUrl.search = new URLSearchParams({
+    client_id: CLIENT_ID,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    scope: 'openid',
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+  }).toString();
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    // The redirect target is only needed to read the authorization code from its URL.
+    let callbackUrl = '';
+    await page.route(`${WEB_ORIGIN}/**`, async (route) => {
+      callbackUrl = route.request().url();
+      await route.fulfill({ status: 200, contentType: 'text/plain', body: 'callback captured' });
+    });
+
+    await page.goto(authUrl.toString());
+    await page.locator('#username').fill(TEST_USER);
+    await page.locator('#password').fill(TEST_PASSWORD);
+    await page.locator('#kc-login').click();
+    await expect.poll(() => callbackUrl, { timeout: 20_000 }).toContain('code=');
+
+    const callback = new URL(callbackUrl);
+    expect(callback.searchParams.get('state')).toBe(state);
+    const code = callback.searchParams.get('code');
+    expect(code).toBeTruthy();
+
+    const tokenResponse = await request.post(`${KEYCLOAK_URL}/realms/${REALM}/protocol/openid-connect/token`, {
+      form: {
+        grant_type: 'authorization_code',
+        client_id: CLIENT_ID,
+        code: code as string,
+        redirect_uri: redirectUri,
+        code_verifier: verifier,
+      },
+    });
+    expect(tokenResponse.status()).toBe(200);
+    const body = (await tokenResponse.json()) as { access_token?: string };
+    expect(body.access_token).toBeTruthy();
+    return body.access_token as string;
+  } finally {
+    await context.close();
+  }
+}
+
+/** `test` with an `accessToken` fixture: one PKCE login shared by every test of the run. */
+export const test = base.extend<object, { accessToken: string }>({
+  accessToken: [
+    async ({ browser, playwright }, use) => {
+      const request = await playwright.request.newContext();
+      try {
+        await use(await loginWithPkce(browser, request));
+      } finally {
+        await request.dispose();
+      }
+    },
+    { scope: 'worker' },
+  ],
+});
+
+export { expect };
