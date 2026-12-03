@@ -61,7 +61,16 @@ export async function loginWithPkce(browser: Browser, request: APIRequestContext
     await page.locator('#username').fill(TEST_USER);
     await page.locator('#password').fill(TEST_PASSWORD);
     await page.locator('#kc-login').click();
-    await expect.poll(() => callbackUrl, { timeout: 20_000 }).toContain('code=');
+    try {
+      await expect.poll(() => callbackUrl, { timeout: 20_000 }).toContain('code=');
+    } catch (error) {
+      // Show where the login stopped (e.g. an error message or a required action page).
+      const pageText = await page.locator('body').innerText().catch(() => '');
+      throw new Error(
+        `The Keycloak login did not redirect back with a code. Page: ${page.url()}\n` +
+          `Page text: ${pageText.slice(0, 600)}\n${String(error)}`,
+      );
+    }
 
     const callback = new URL(callbackUrl);
     expect(callback.searchParams.get('state')).toBe(state);
