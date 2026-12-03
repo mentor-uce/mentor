@@ -57,6 +57,14 @@ export async function loginWithPkce(browser: Browser, request: APIRequestContext
       }
     });
 
+    // The browser follows the redirect to the callback URL: read the code from the request itself.
+    page.on('request', (req) => {
+      const url = req.url();
+      if (new URL(url).pathname === '/e2e-callback' && url.includes('code=')) {
+        callbackUrl = url;
+      }
+    });
+
     await page.goto(authUrl.toString());
     await page.locator('#username').fill(TEST_USER);
     await page.locator('#password').fill(TEST_PASSWORD);
