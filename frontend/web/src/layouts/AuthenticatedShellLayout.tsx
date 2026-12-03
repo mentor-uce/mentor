@@ -108,7 +108,7 @@ export const AuthenticatedShellLayout: React.FC = () => {
 
   return (
     <AuthenticatedShellContext.Provider value={true}>
-      <div className="min-h-screen flex flex-col desktop:flex-row bg-hielo text-noche">
+      <div className="min-h-screen min-h-dvh flex flex-col desktop:flex-row bg-hielo text-noche">
         <SidebarNavigation
           items={navItems}
           activeItemId={activeItemId}

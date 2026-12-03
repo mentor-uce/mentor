@@ -141,7 +141,7 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
             onClick={closeSidebar}
             aria-hidden="true"
           />
-          <aside className="relative z-50 w-64 max-w-[80vw] bg-noche text-white shadow-xl">
+          <aside className="relative z-50 w-64 max-w-[80vw] bg-noche text-white shadow-xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
             {sidebarBody}
           </aside>
         </div>

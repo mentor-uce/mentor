@@ -28,7 +28,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const toggleSidebar = useAppStore((state) => state.toggleSidebar);
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-mentor-border bg-white/95 px-4 py-3 backdrop-blur-md mobile-lg:px-6 tablet:px-8">
+    <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 flex items-center justify-between gap-4 border-b border-mentor-border bg-white/95 px-4 py-3 backdrop-blur-md mobile-lg:px-6 tablet:px-8">
       <div className="flex items-center gap-3">
         <button
           type="button"

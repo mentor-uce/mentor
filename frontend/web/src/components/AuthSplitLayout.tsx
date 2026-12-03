@@ -33,7 +33,7 @@ export const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({
   }
 
   return (
-    <div className="min-h-screen w-full flex flex-col desktop:grid desktop:grid-cols-12 bg-hielo">
+    <div className="min-h-screen min-h-dvh w-full flex flex-col desktop:grid desktop:grid-cols-12 bg-hielo">
       {/* Left Brand Panel (Desktop split) / Compact Header (Mobile & Tablet) */}
       <aside className="bg-noche text-white desktop:col-span-5 flex flex-col justify-between px-6 py-5 desktop:p-12">
         {/* Top Brand Logo + Tagline */}
