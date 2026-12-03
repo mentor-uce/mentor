@@ -10,7 +10,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UserProfileControllerTests {
-    private final UserProfileController controller = new UserProfileController();
+    private final UserProfileController controller = new UserProfileController(
+            org.mockito.Mockito.mock(com.mentor.users.application.UserProfileRepository.class));
 
     @Test void projectsVerifiedClaimsAndOnlyKnownGrantedRoles() {
         var jwt = jwt(Map.of("name", "Local Student", "email", "student@example.invalid",
@@ -33,6 +34,18 @@ class UserProfileControllerTests {
         assertNull(profile.career());
         assertFalse(profile.emailVerified());
         assertEquals(List.of(), profile.roles());
+    }
+
+    @Test void storedProfileSuppliesCareerWithoutTrustingItForRolesOrVerification() {
+        var repository=org.mockito.Mockito.mock(com.mentor.users.application.UserProfileRepository.class);
+        org.mockito.Mockito.when(repository.findByKeycloakId("student-id")).thenReturn(java.util.Optional.of(
+            new com.mentor.users.domain.StudentProfile("student-id","student@uce.edu.ec","Stored Student","Engineering",java.time.Instant.now())));
+        var profile=new UserProfileController(repository).me(jwt(Map.of()),new TestingAuthenticationToken("student",null,"ROLE_STUDENT"));
+        assertEquals("Engineering",profile.career());
+        assertEquals("Stored Student",profile.fullName());
+        assertEquals("student@uce.edu.ec",profile.email());
+        assertFalse(profile.emailVerified());
+        assertEquals(List.of("STUDENT"),profile.roles());
     }
 
     @Test void structuredClaimsAndStringVerificationAreNeverTrusted() {

@@ -62,6 +62,7 @@ export interface RegisterStudentRequest {
 export interface RegisterStudentResponse {
   message: string;
   email: string;
+  verificationEmailSent?: boolean;
 }
 
 export interface ResendVerificationRequest {

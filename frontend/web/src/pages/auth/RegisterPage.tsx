@@ -35,7 +35,7 @@ function extractFieldMessage(value: string | string[] | undefined): string | und
  * - Enforces frontend validation (fullName >= 3, strict `@uce.edu.ec` email,
  *   required career, password >= 8, and exact confirmation match)
  * - Never renders any role selector (informs that all new accounts start as `STUDENT`)
- * - Handles `isPending` loading, success toast + redirect to `/verify-email?email=...`,
+ * - Handles loading and confirms email dispatch only when the backend reports it,
  *   and HTTP backend errors (409 Conflict, 400 Bad Request field errors, network errors)
  */
 export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
@@ -174,9 +174,13 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
           addNotification({
             type: 'success',
             title: 'Registro exitoso',
-            message: `Enviamos un enlace de verificación a ${targetEmail}.`,
+            message: response.verificationEmailSent
+              ? `Enviamos un enlace de verificación a ${targetEmail}.`
+              : 'Tu cuenta fue creada. Ya puedes iniciar sesión con tu correo institucional.',
           });
-          navigateTo(`/verify-email?email=${encodeURIComponent(targetEmail)}`);
+          navigateTo(response.verificationEmailSent
+            ? `/verify-email?email=${encodeURIComponent(targetEmail)}`
+            : '/login?registered=1');
         },
         onError: handleBackendError,
       },

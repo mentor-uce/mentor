@@ -79,10 +79,13 @@ services:
       MENTOR_TEST_ADMIN_PASSWORD: ${MENTOR_TEST_ADMIN_PASSWORD:?Set MENTOR_TEST_ADMIN_PASSWORD in .env}
       KC_HTTP_PORT: 8080
       KC_HOSTNAME_STRICT: "false"
+      MENTOR_APP_URL: ${VITE_APP_URL:-http://localhost:5173}
+      MENTOR_LANDING_URL: ${VITE_LANDING_URL:-http://localhost:4321}
     ports:
       - "8081:8080"
     volumes:
       - ./docker/keycloak/mentor-realm.json:/opt/keycloak/data/import/mentor-realm.json:ro
+      - ./docker/keycloak/themes/mentor:/opt/keycloak/themes/mentor:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,6 +118,11 @@ services:
       SOCKET_IO_PORT: 9092
       VIDEO_PROVIDER: ${VIDEO_PROVIDER:-DUMMY}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-SIMULATED}
+      KEYCLOAK_ADMIN_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-mentor}
+      KEYCLOAK_REGISTRATION_CLIENT_ID: ${KEYCLOAK_REGISTRATION_CLIENT_ID:-mentor-registration}
+      KEYCLOAK_REGISTRATION_CLIENT_SECRET: ${KEYCLOAK_REGISTRATION_CLIENT_SECRET:-}
+      KEYCLOAK_SEND_VERIFICATION_EMAIL: ${KEYCLOAK_SEND_VERIFICATION_EMAIL:-false}
     env_file:
       - path: .env
         required: false
