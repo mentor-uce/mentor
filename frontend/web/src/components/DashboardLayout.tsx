@@ -172,9 +172,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   );
 
   return (
-    <div className="min-h-screen flex flex-col desktop:flex-row bg-hielo text-noche">
+    <div className="min-h-screen min-h-dvh flex flex-col desktop:flex-row bg-hielo text-noche">
       {/* Mobile & Tablet Top Bar (hidden at 1280px+ desktop) */}
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-noche px-4 py-3 text-white desktop:hidden">
+      <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 flex items-center justify-between bg-noche px-4 py-3 text-white desktop:hidden">
         <MentorLogo isotypeSize={30} showTagline={false} />
         <button
           type="button"
@@ -206,7 +206,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             onClick={() => setIsMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-50 w-64 max-w-[80vw] bg-noche text-white shadow-xl">
+          <aside className="relative z-50 w-64 max-w-[80vw] bg-noche text-white shadow-xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
             {sidebarContent}
           </aside>
         </div>
