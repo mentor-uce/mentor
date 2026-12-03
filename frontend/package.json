@@ -1,0 +1,27 @@
+{
+  "name": "mentor-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
+    "test": "npm --prefix web test -- --run",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "node scripts/build-desktop.mjs",
+    "desktop:test": "node --test tests/*.test.mjs",
+    "desktop:verify": "node scripts/verify-desktop.mjs",
+    "desktop:verify:release": "node scripts/verify-desktop-release.mjs",
+    "android:dev": "tauri android dev",
+    "android:build": "tauri android build",
+    "android:build:debug": "tauri android build --debug --apk"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "playwright-core": "^1.65.2"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  }
+}

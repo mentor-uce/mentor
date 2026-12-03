@@ -1,6 +1,7 @@
 node_modules/
 dist/
 landing/
+tests/
 coverage/
 playwright-report/
 test-results/
@@ -9,3 +10,5 @@ test-results/
 .env
 .env.*
 *.log
+*.tsbuildinfo
+.DS_Store
