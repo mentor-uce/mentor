@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserProfileController {
+    private final com.mentor.users.application.UserProfileRepository profiles;
+    public UserProfileController(com.mentor.users.application.UserProfileRepository profiles) { this.profiles=profiles; }
     @GetMapping("/me")
     @SecurityRequirement(name = "bearerAuth")
     public ProfileResponse me(@AuthenticationPrincipal Jwt jwt, Authentication authentication) {
@@ -23,8 +25,11 @@ public class UserProfileController {
                 .map(role -> role.substring(5)).distinct().sorted().toList();
         String fullName = text(jwt, "name");
         if (fullName == null) fullName = text(jwt, "preferred_username");
-        return new ProfileResponse(jwt.getSubject(), text(jwt, "email"), fullName,
-                text(jwt, "career"), Boolean.TRUE.equals(jwt.getClaims().get("email_verified")), roles);
+        var stored=profiles.findByKeycloakId(jwt.getSubject());
+        return new ProfileResponse(jwt.getSubject(), stored.map(com.mentor.users.domain.StudentProfile::email).orElse(text(jwt,"email")),
+                stored.map(com.mentor.users.domain.StudentProfile::fullName).orElse(fullName),
+                stored.map(com.mentor.users.domain.StudentProfile::career).orElse(text(jwt,"career")),
+                Boolean.TRUE.equals(jwt.getClaims().get("email_verified")), roles);
     }
 
     private static String text(Jwt jwt, String claim) {
