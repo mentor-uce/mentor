@@ -29,6 +29,28 @@ defaults:
     working-directory: backend
 
 jobs:
+  inspect-auth-qa:
+    name: Inspect QA authentication configuration
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/MEN-79-')
+    runs-on: ubuntu-latest
+    environment: qa
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Inspect configuration names without credentials
+        run: python3 scripts/inspect-qa-auth.py
+
   # ---------------- CI ----------------
   backend:
     name: Backend (Spring Boot)
