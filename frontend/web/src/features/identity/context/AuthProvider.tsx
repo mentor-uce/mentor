@@ -270,13 +270,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(async () => {
     socketIoRealtimeAdapter.disconnect();
-    clearTokensInMemory();
-    clearSession();
-    setActiveContext('public');
-    await keycloakClient.logout({
-      redirectUri: runtimeConfig.landingUrl,
-    });
-  }, [clearSession, setActiveContext]);
+    let logoutFailed = false;
+    try {
+      await keycloakClient.logout({
+        redirectUri: runtimeConfig.landingUrl,
+      });
+    } catch {
+      logoutFailed = true;
+    } finally {
+      if (typeof keycloakClient.clearToken === 'function') {
+        keycloakClient.clearToken();
+      }
+      clearTokensInMemory();
+      clearSession();
+      setActiveContext('public');
+      if (logoutFailed) {
+        navigate('/login', { replace: true });
+      }
+    }
+  }, [clearSession, navigate, setActiveContext]);
 
   const refreshSession = useCallback(async (): Promise<boolean> => {
     const token = await ensureFreshAccessToken(30);
