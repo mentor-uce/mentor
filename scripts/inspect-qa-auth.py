@@ -38,5 +38,8 @@ for start in range(0, len(services), 10):
                         assert json.load(response).get("access_token")
                     print("Keycloak operator credentials resolved from AWS and authentication verified; no values disclosed")
                 except Exception as failure:
-                    print("Keycloak operator access check failed: " + type(failure).__name__)
+                    category = type(failure).__name__
+                    if isinstance(failure, subprocess.CalledProcessError):
+                        category = "AWS_ACCESS_DENIED" if "AccessDenied" in (failure.stderr or "") else "AWS_SECRET_LOOKUP_FAILED"
+                    print("Keycloak operator access check failed: " + category)
                     raise SystemExit(1)
