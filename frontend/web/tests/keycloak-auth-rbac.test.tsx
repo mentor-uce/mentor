@@ -229,6 +229,127 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
       expect(getInMemoryAuthSnapshot().accessToken).toBeNull();
       expect(useAuthStore.getState().status).toBe('unauthenticated');
     });
+
+    it('does not redirect to /login before keycloakClient.logout resolves', async () => {
+      vi.spyOn(keycloakClient, 'init').mockImplementation(async () => {
+        keycloakClient.authenticated = true;
+        keycloakClient.token = FAKE_JWT;
+        keycloakClient.idToken = FAKE_JWT;
+        keycloakClient.tokenParsed = {
+          sub: 'user-1',
+          email: 'student@uce.edu.ec',
+          name: 'Ana Torres',
+          email_verified: true,
+        };
+        return true;
+      });
+
+      let resolveLogout!: () => void;
+      keycloakClient.logout = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveLogout = resolve;
+          }),
+      );
+
+      render(
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <AuthProvider>
+            <Routes>
+              <Route element={<RequireAuth />}>
+                <Route
+                  path="/dashboard"
+                  element={
+                    <>
+                      <AuthActionsProbe />
+                      <LocationProbe />
+                    </>
+                  }
+                />
+              </Route>
+              <Route path="/login" element={<LocationProbe />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('auth-state')).toHaveTextContent(
+          'auth:student@uce.edu.ec',
+        );
+      });
+
+      screen.getByRole('button', { name: 'Sign out' }).click();
+
+      await waitFor(() => {
+        expect(keycloakClient.logout).toHaveBeenCalledTimes(1);
+      });
+
+      // While keycloakClient.logout is pending, RequireAuth must keep /dashboard active.
+      expect(screen.getByTestId('location-probe')).toHaveTextContent('/dashboard');
+      expect(getInMemoryAuthSnapshot().accessToken).toBe(FAKE_JWT);
+
+      resolveLogout();
+
+      await waitFor(() => {
+        expect(useAuthStore.getState().status).toBe('unauthenticated');
+      });
+      expect(getInMemoryAuthSnapshot().accessToken).toBeNull();
+    });
+
+    it('cleans up local session and navigates to /login if keycloakClient.logout fails', async () => {
+      vi.spyOn(keycloakClient, 'init').mockImplementation(async () => {
+        keycloakClient.authenticated = true;
+        keycloakClient.token = FAKE_JWT;
+        keycloakClient.idToken = FAKE_JWT;
+        keycloakClient.tokenParsed = {
+          sub: 'user-1',
+          email: 'student@uce.edu.ec',
+          name: 'Ana Torres',
+          email_verified: true,
+        };
+        return true;
+      });
+
+      keycloakClient.logout = vi
+        .fn()
+        .mockRejectedValue(new Error('Keycloak unreachable'));
+
+      render(
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <AuthProvider>
+            <Routes>
+              <Route element={<RequireAuth />}>
+                <Route
+                  path="/dashboard"
+                  element={
+                    <>
+                      <AuthActionsProbe />
+                      <LocationProbe />
+                    </>
+                  }
+                />
+              </Route>
+              <Route path="/login" element={<LocationProbe />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('auth-state')).toHaveTextContent(
+          'auth:student@uce.edu.ec',
+        );
+      });
+
+      screen.getByRole('button', { name: 'Sign out' }).click();
+
+      await waitFor(() => {
+        expect(screen.getByTestId('location-probe')).toHaveTextContent('/login');
+      });
+      expect(getInMemoryAuthSnapshot().accessToken).toBeNull();
+      expect(useAuthStore.getState().status).toBe('unauthenticated');
+    });
   });
 
   describe('Authenticated GET /users/me DTO and Bearer header', () => {
