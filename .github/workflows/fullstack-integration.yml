@@ -2,13 +2,13 @@ name: Full-stack integration
 
 # Starts the real stack (PostgreSQL, MongoDB, Redis, Keycloak, backend and web app) with
 # docker-compose.ci.yml and checks that the pieces talk to each other.
-# Runs on every Pull Request to develop or main, so it can be used as a required check.
+# Runs on every Pull Request to develop, qa or main, so it can be used as a required check.
 # After the smoke test, the Playwright end-to-end tests in e2e/ check REST + CORS, the Keycloak
 # PKCE login with /api/v1/auth/me, and the Socket.IO ping/pong (MEN-74).
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, qa, main]
   workflow_dispatch:
 
 concurrency:

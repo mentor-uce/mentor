@@ -1,18 +1,18 @@
 name: Backend CI/CD
 
-# CI: runs on every Pull Request to develop or main (build + tests).
-# CD: runs when a Pull Request is merged (push) into develop (QA) or main (production).
-#     develop: build the image once, tag it with the commit, push it to Docker Hub, deploy it to QA (ECS Fargate).
+# CI: runs on every Pull Request to develop, qa or main (build + tests).
+# CD: runs when a Pull Request is merged (push) into qa (QA) or main (production).
+#     qa: build the image once, tag it with the commit, push it to Docker Hub, deploy it to QA (ECS Fargate).
 #     main:    promote the SAME image that was validated in QA (no rebuild) and deploy it to production (ECS Fargate).
 #              Production waits for the manual approval configured in the "production" environment.
 #     Every external step is skipped with a notice while its secrets or variables are missing.
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, qa, main]
     paths: ['backend/**', 'docker-compose.yml', 'scripts/**', '.github/workflows/backend-ci-cd.yml']
   push:
-    branches: [develop, main]
+    branches: [develop, qa, main]
     paths: ['backend/**', 'docker-compose.yml', 'scripts/**', '.github/workflows/backend-ci-cd.yml']
   workflow_dispatch:
 
@@ -120,7 +120,7 @@ jobs:
   # ---------------- CD ----------------
   publish-image:
     name: Publish image to Docker Hub
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa'
     needs: ci-ok
     runs-on: ubuntu-latest
     defaults:
@@ -172,7 +172,7 @@ jobs:
 
   deploy-qa:
     name: Deploy to QA
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa'
     needs: publish-image
     runs-on: ubuntu-latest
     permissions:
@@ -266,7 +266,7 @@ jobs:
       - name: Find the image validated in QA
         if: steps.cfg.outputs.configured == 'true'
         run: |
-          # main receives develop through a merge commit: its second parent is the develop commit already built and tested in QA.
+          # main receives qa through a merge commit: its second parent is the qa commit already built and tested in QA.
           PROMOTED_SHA=$(git rev-parse --verify -q HEAD^2 || git rev-parse HEAD)
           echo "PROMOTED_SHA=$PROMOTED_SHA" >> "$GITHUB_ENV"
           echo "IMAGE=$DOCKERHUB_USERNAME/mentor-backend:$PROMOTED_SHA" >> "$GITHUB_ENV"
