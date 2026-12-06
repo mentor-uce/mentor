@@ -14,8 +14,8 @@
     "desktop:verify": "node scripts/verify-desktop.mjs",
     "desktop:verify:release": "node scripts/verify-desktop-release.mjs",
     "android:dev": "tauri android dev",
-    "android:build": "tauri android build",
-    "android:build:debug": "tauri android build --debug --apk"
+    "android:build": "node scripts/build-android.mjs",
+    "android:build:debug": "node scripts/build-android.mjs --debug --apk"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",

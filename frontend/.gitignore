@@ -3,6 +3,7 @@ node_modules/
 .desktop-webview/
 .desktop-build/
 web/dist-desktop/
+web/dist-android/
 src-tauri/target/
 src-tauri/gen/android/.gradle/
 src-tauri/gen/android/**/build/
@@ -21,4 +22,5 @@ key.properties
 .env.*
 !.env.example
 !.env.desktop.example
+!.env.android.example
 *.log

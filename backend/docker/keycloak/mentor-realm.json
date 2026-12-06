@@ -33,6 +33,7 @@
         "http://127.0.0.1:5173/*",
         "http://localhost:4321/*",
         "http://127.0.0.1:4321/*",
+        "http://tauri.localhost/*",
         "https://d1lgssy0jy3c1c.cloudfront.net/*",
         "https://d87wcgd85zkew.cloudfront.net/*",
         "https://d2cofub7o1qfz0.cloudfront.net/*"
@@ -42,11 +43,12 @@
         "http://127.0.0.1:5173",
         "http://localhost:4321",
         "http://127.0.0.1:4321",
+        "http://tauri.localhost",
         "https://d1lgssy0jy3c1c.cloudfront.net",
         "https://d87wcgd85zkew.cloudfront.net",
         "https://d2cofub7o1qfz0.cloudfront.net"
       ],
-      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "https://d87wcgd85zkew.cloudfront.net/*##https://del2kv5a6rbs9.cloudfront.net/*##https://d2cofub7o1qfz0.cloudfront.net/*"},
+      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://tauri.localhost/*##https://d87wcgd85zkew.cloudfront.net/*##https://del2kv5a6rbs9.cloudfront.net/*##https://d2cofub7o1qfz0.cloudfront.net/*"},
       "defaultClientScopes": ["basic", "profile", "email", "roles", "web-origins"],
       "protocolMappers": [
         {
