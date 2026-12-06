@@ -291,6 +291,26 @@ npm --prefix frontend run android:build:debug
 | `android:build` | Release build (APK and AAB); signed only when the signing variables are set |
 | `android:build:debug` | Debug APK signed with the default Android debug key, installable on any device |
  
+### Android endpoints (APK)
+
+The installed APK runs the SPA from `http://tauri.localhost`, not from Vite. The
+build scripts therefore do not use `web/.env` (its `localhost` URLs point at the
+phone itself, which leaves the login screen on "Conectando..."). Copy
+`.env.android.example` to `.env.android.local` and set the QA (or approved) HTTPS
+API, Keycloak and Socket.IO endpoints, the same values as `.env.desktop.local`.
+`android:build` and `android:build:debug` stop if they are missing or insecure,
+and set the sign-in and sign-out return origin to `http://tauri.localhost`.
+
+The environment the APK uses must allow that origin, exactly as for the desktop
+build: Keycloak client `mentor-web` redirect URI and post-logout redirect URI
+`http://tauri.localhost/*` and web origin `http://tauri.localhost`, and
+`http://tauri.localhost` in the backend `CORS_ALLOWED_ORIGINS`.
+
+To test a debug APK against the local Docker stack instead, run
+`adb reverse tcp:8080 tcp:8080`, `adb reverse tcp:8081 tcp:8081` and
+`adb reverse tcp:9092 tcp:9092`, and set `MENTOR_ANDROID_LOCAL_ACCEPTANCE=1` with
+the loopback HTTP URLs shown in `.env.android.example`. Release APKs only allow HTTPS.
+
 For a physical device on the same network, pass the host flag so Vite binds to the LAN address: `npm --prefix frontend run android:dev -- --host`.
  
 `tauri info` reports the detected Android SDK, NDK and Java installations.
@@ -333,4 +353,4 @@ $env:MENTOR_ANDROID_KEY_PASSWORD = "<key password>"
 ```
  
 `frontend/.env.example` lists the placeholders. Keystores (`*.jks`, `*.keystore`), packages (`*.apk`, `*.aab`) and `.env.*` files are ignored by Git; never commit them. In CI, store the values as repository secrets.
- 
+ 

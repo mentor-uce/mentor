@@ -12,7 +12,7 @@ const tauriDevHost = process.env.TAURI_DEV_HOST;
  */
 export default defineConfig(({ mode }) => ({
   clearScreen: false,
-  build: { outDir: mode === 'desktop' ? 'dist-desktop' : 'dist' },
+  build: { outDir: mode === 'desktop' || mode === 'android' ? `dist-${mode}` : 'dist' },
   plugins: [react()],
   resolve: {
     alias: {
