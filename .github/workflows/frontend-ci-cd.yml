@@ -1,7 +1,7 @@
 name: Frontend CI/CD
 
-# CI: runs on every Pull Request to develop or main (lint, tests and build).
-# CD: runs when a Pull Request is merged (push) into develop (QA) or main (production).
+# CI: runs on every Pull Request to develop, qa or main (lint, tests and build).
+# CD: runs when a Pull Request is merged (push) into qa (QA) or main (production).
 #     Production waits for the manual approval configured in the "production" environment.
 #
 # Target (see the system document, section 16): the web app and the landing page are static
@@ -16,10 +16,10 @@ name: Frontend CI/CD
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, qa, main]
     paths: ['frontend/**', '.github/workflows/frontend-ci-cd.yml', '.github/workflows/frontend-deploy.yml', 'scripts/**']
   push:
-    branches: [develop, main]
+    branches: [develop, qa, main]
     paths: ['frontend/**', '.github/workflows/frontend-ci-cd.yml', '.github/workflows/frontend-deploy.yml', 'scripts/**']
   workflow_dispatch:
 
@@ -117,7 +117,7 @@ jobs:
   # ---------------- CD ----------------
   deploy-qa:
     name: Deploy to QA
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa'
     needs: ci-ok
     permissions:
       contents: read
