@@ -3,6 +3,7 @@
  * Adapters implement `src/ports` contracts using concrete transport clients.
  */
 export { CatalogApiAdapter, catalogApiAdapter } from './catalogApiAdapter';
+export { ServicesMockAdapter, servicesMockAdapter } from './servicesMockAdapter';
 export { GatewayApiAdapter, gatewayApiAdapter } from './gatewayApiAdapter';
 export {
   SocketIoRealtimeAdapter,
