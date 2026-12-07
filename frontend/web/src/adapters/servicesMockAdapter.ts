@@ -1,4 +1,4 @@
-import { MOCK_SERVICES, paginateMock } from '@/features/catalog/model/serviceMocks';
+import { MOCK_SERVICES, MOCK_SUBJECTS, paginateMock } from '@/features/catalog/model/serviceMocks';
 import type {
   Page,
   ServiceResponse,
@@ -7,6 +7,7 @@ import type {
   ServiceSubjectOption,
 } from '@/ports';
 
+const PERIOD_HOURS = { MORNING: [6, 12], AFTERNOON: [12, 18], NIGHT: [18, 24] } as const;
 const MAX_PRICE_CENTS = { FREE: 0, UP_TO_4: 400, UP_TO_8: 800 } as const;
 
 function applyFilters(items: ServiceResponse[], f: ServiceSearchFilters): ServiceResponse[] {
@@ -17,6 +18,12 @@ function applyFilters(items: ServiceResponse[], f: ServiceSearchFilters): Servic
     if (f.modality && s.modality !== f.modality) return false;
     if (f.price && s.sessionPriceCents > MAX_PRICE_CENTS[f.price]) return false;
     if (f.minRating !== undefined && (s.tutor.ratingAverage ?? 0) < f.minRating) return false;
+    if (f.period) {
+      if (!s.nextAvailableSlotAt) return false;
+      const hour = new Date(s.nextAvailableSlotAt).getHours();
+      const [from, to] = PERIOD_HOURS[f.period];
+      if (hour < from || hour >= to) return false;
+    }
     return true;
   });
 }
@@ -52,9 +59,7 @@ export class ServicesMockAdapter implements ServicesPort {
   }
 
   async listSubjects(): Promise<ServiceSubjectOption[]> {
-    const seen = new Map<string, string>();
-    this.items.forEach((s) => seen.set(s.subject.id, s.subject.name));
-    return [...seen].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+    return MOCK_SUBJECTS;
   }
 }
 
