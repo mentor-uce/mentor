@@ -6,3 +6,6 @@ dist/
 *.log
 .idea/
 .vscode/
+
+# Storybook static build (MEN-129)
+storybook-static/
