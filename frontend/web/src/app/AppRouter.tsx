@@ -15,6 +15,7 @@ import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { UnauthorizedPage } from '@/pages/auth/UnauthorizedPage';
 import { VerifyEmailPendingPage } from '@/pages/auth/VerifyEmailPendingPage';
 import { VerifyEmailResultPage } from '@/pages/auth/VerifyEmailResultPage';
+import { ServiceSearchPage } from '@/pages/catalog/ServiceSearchPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { Badge, Button, CardContainer } from '@/shared/ui';
 
@@ -117,6 +118,7 @@ const DashboardHomeView: React.FC = () => {
  * Protected React Router v6+ hierarchy for the Mentor Web SPA (MEN-27 / MEN-28):
  * - Public entry routes: `/login`, `/register`, `/verify-email`, `/verify-email/callback`, `/unauthorized`
  * - Authenticated routes (`RequireAuth`): `/dashboard`, `/profile`
+ * - Verified Student routes (`RequireAuth` + `RequireVerified` + `RequireRole(['STUDENT'])`): `/search`
  * - Verified Tutor routes (`RequireAuth` + `RequireVerified` + `RequireRole(['TUTOR'])`): `/tutor/*`
  * - Verified Admin routes (`RequireAuth` + `RequireVerified` + `RequireRole(['ADMIN'])`): `/admin/*`
  * - Default `/` redirect to `/login` and wildcard `*` 404 fallback
@@ -154,6 +156,13 @@ export const AppRouter: React.FC = () => {
             <Route path="/dashboard" element={<DashboardHomeView />} />
           </Route>
           <Route path="/profile" element={<ProfilePage onNavigate={navigate} />} />
+
+          {/* Verified Student Routes */}
+          <Route element={<RequireVerified />}>
+            <Route element={<RequireRole allowedRoles={['STUDENT']} />}>
+              <Route path="/search" element={<ServiceSearchPage />} />
+            </Route>
+          </Route>
 
           {/* Verified Tutor Routes */}
           <Route element={<RequireVerified />}>
