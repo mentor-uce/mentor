@@ -1,60 +1,11 @@
-import type { DayPeriod, PriceFilter, ServiceSearchFilters } from '@/ports/servicesPort';
-
-const MAX_PRICE_CENTS: Record<PriceFilter, number> = {
-  FREE: 0,
-  UP_TO_4: 400,
-  UP_TO_8: 800,
-};
-
-/** Local hour ranges [from, to) for each period. Provisional: confirm with design. */
-const PERIOD_HOURS: Record<DayPeriod, readonly [number, number]> = {
-  MORNING: [6, 12],
-  AFTERNOON: [12, 18],
-  NIGHT: [18, 24],
-};
-
-/**
- * Converts a period of the given local day into a UTC ISO range.
- * `utcOffsetMinutes` is the user's offset from UTC (Ecuador = -300).
- * Note: the contract only offers one continuous availableFrom/availableTo range,
- * so a daily recurring period needs a concrete day (default: the next day).
- */
-export function periodToUtcRange(
-  period: DayPeriod,
-  day: Date,
-  utcOffsetMinutes: number,
-): { availableFrom: string; availableTo: string } {
-  const [fromHour, toHour] = PERIOD_HOURS[period];
-  const base = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
-  const toIso = (hour: number) =>
-    new Date(base + hour * 3_600_000 - utcOffsetMinutes * 60_000)
-      .toISOString()
-      .replace('.000Z', 'Z');
-  return { availableFrom: toIso(fromHour), availableTo: toIso(toHour) };
-}
+import type { ServiceSearchFilters } from '@/ports/servicesPort';
 
 /** Builds the GET /services query string from the UI filter state. */
-export function buildSearchParams(
-  filters: ServiceSearchFilters,
-  options: { day?: Date; utcOffsetMinutes?: number } = {},
-): URLSearchParams {
+export function buildSearchParams(filters: ServiceSearchFilters): URLSearchParams {
   const params = new URLSearchParams();
-  const q = filters.q?.trim();
-  if (q) params.set('q', q);
-  if (filters.subjectId) params.set('subjectId', filters.subjectId);
-  if (filters.categoryId) params.set('categoryId', filters.categoryId);
+  const subject = filters.subject?.trim();
+  if (subject) params.set('subject', subject);
   if (filters.modality) params.set('modality', filters.modality);
-  if (filters.price) params.set('maxPriceCents', String(MAX_PRICE_CENTS[filters.price]));
-  if (filters.minRating !== undefined) params.set('minRating', String(filters.minRating));
-  if (filters.period) {
-    const { availableFrom, availableTo } = periodToUtcRange(
-      filters.period,
-      options.day ?? new Date(),
-      options.utcOffsetMinutes ?? -new Date().getTimezoneOffset(),
-    );
-    params.set('availableFrom', availableFrom);
-    params.set('availableTo', availableTo);
-  }
   if (filters.sort) params.set('sort', filters.sort);
   params.set('page', String(filters.page ?? 0));
   params.set('size', String(filters.size ?? 20));
