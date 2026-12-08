@@ -16,7 +16,15 @@ export interface AuthState {
   errorMessage: string | null;
   /** Indicates the previous authenticated session expired and requires re-login */
   sessionExpired: boolean;
+  /** True from the moment the user asks to sign out until the browser leaves for Keycloak */
+  isLoggingOut: boolean;
+  /** Message shown when the Keycloak sign-out could not be completed (user may retry) */
+  logoutErrorMessage: string | null;
 
+  /** Marks the sign-out as in progress; guards block new logins and redirects meanwhile */
+  beginLogout: () => void;
+  /** Records a failed sign-out, keeping the session so the user can retry */
+  failLogout: (message: string) => void;
   /** Stores authenticated user and roles in memory and marks session authenticated */
   setSession: (user: AuthenticatedUser) => void;
   /** Clears in-memory user identity and transitions status to unauthenticated */
@@ -48,6 +56,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   status: 'initializing',
   errorMessage: null,
   sessionExpired: false,
+  isLoggingOut: false,
+  logoutErrorMessage: null,
+
+  beginLogout: () => set({ isLoggingOut: true, logoutErrorMessage: null }),
+
+  failLogout: (message) => set({ isLoggingOut: false, logoutErrorMessage: message }),
 
   setSession: (user) =>
     set({
