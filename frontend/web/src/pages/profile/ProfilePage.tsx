@@ -125,7 +125,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     },
     {
       id: 'profile',
-      label: 'Mi perfil',
+      label: 'My profile',
       href: '/profile',
       icon: (
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -138,7 +138,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       ? [
           {
             id: 'tutor-panel',
-            label: 'Panel de Tutor',
+            label: 'Tutor panel',
             href: '/tutor',
             icon: (
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -159,7 +159,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     const trimmedCareer = career.trim();
 
     if (trimmedName.length < 3 || trimmedCareer.length < 2) {
-      setProfileError('El nombre completo (mín. 3 caracteres) y la carrera son obligatorios.');
+      setProfileError('Full name (min. 3 characters) and career are required.');
       return;
     }
 
@@ -169,13 +169,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         onSuccess: () => {
           addNotification({
             type: 'success',
-            title: 'Perfil actualizado',
-            message: 'Tus datos personales y académicos se guardaron correctamente.',
+            title: 'Profile updated',
+            message: 'Your personal and academic details were saved successfully.',
           });
         },
         onError: (error) => {
           setProfileError(
-            error.message || 'No se pudieron guardar los cambios del perfil.',
+            error.message || 'Could not save your profile changes.',
           );
         },
       },
@@ -190,8 +190,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         setTutorActivatedBanner(true);
         addNotification({
           type: 'success',
-          title: 'Modo Tutor activado',
-          message: 'Conservas tu rol STUDENT y ahora también tienes el rol TUTOR.',
+          title: 'Tutor Mode activated',
+          message: 'You keep your STUDENT role and now also have the TUTOR role.',
         });
       },
       onError: (error) => {
@@ -199,8 +199,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         // The backend answers ACCOUNT_NOT_VERIFIED when the email is still unverified.
         setTutorError(
           error.code === 'ACCOUNT_NOT_VERIFIED'
-            ? 'Verifica tu correo institucional @uce.edu.ec para activar el Modo Tutor.'
-            : error.message || 'No se pudo activar el Modo Tutor en este momento.',
+            ? 'Verify your institutional @uce.edu.ec email to activate Tutor Mode.'
+            : error.message || 'Could not activate Tutor Mode right now.',
         );
       },
     });
@@ -224,9 +224,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         onNavigate={(item) => navigateTo(item.href)}
       >
         <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-          <Spinner size="lg" label="Cargando perfil institucional..." />
+          <Spinner size="lg" label="Loading institutional profile..." />
           <p className="font-sans text-sm text-slate-600">
-            Cargando tu perfil institucional...
+            Loading your institutional profile...
           </p>
         </div>
       </DashboardLayout>
@@ -249,10 +249,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         {/* Page Header */}
         <header className="space-y-1">
           <h1 className="font-heading text-2xl tablet:text-3xl font-bold text-noche">
-            Mi perfil
+            My profile
           </h1>
           <p className="font-sans text-sm text-slate-600">
-            Administra tu información académica en la UCE y gestiona tus roles dentro de Mentor.
+            Manage your academic information at UCE and your roles within Mentor.
           </p>
         </header>
 
@@ -260,10 +260,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         {profileQuery.isError && (
           <AlertBanner
             variant="warning"
-            title="Sincronización parcial"
+            title="Partial sync"
             message={
               profileQuery.error.message ||
-              'Mostrando información de tu sesión local mientras se restablece la conexión con el servidor.'
+              'Showing information from your local session while the connection to the server is restored.'
             }
           />
         )}
@@ -272,8 +272,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         {tutorActivatedBanner && (
           <AlertBanner
             variant="success"
-            title="¡Modo Tutor activado!"
-            message="Conservas tu rol STUDENT y ahora cuentas con el rol TUTOR. Ya puedes acceder al Panel de Tutor."
+            title="Tutor Mode activated!"
+            message="You keep your STUDENT role and now also have the TUTOR role. You can now access the Tutor panel."
             action={
               <Button
                 type="button"
@@ -281,7 +281,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 size="sm"
                 onClick={() => navigateTo('/tutor')}
               >
-                Ir al Panel de Tutor
+                Go to the Tutor panel
               </Button>
             }
           />
@@ -290,7 +290,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         {tutorError && (
           <AlertBanner
             variant="error"
-            title="Error al activar Modo Tutor"
+            title="Error activating Tutor Mode"
             message={tutorError}
           />
         )}
@@ -334,7 +334,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             {/* Editable Profile Form (PUT /users/me) */}
             <form onSubmit={handleSaveProfile} noValidate className="space-y-4">
               <FormInput
-                label="NOMBRE COMPLETO"
+                label="FULL NAME"
                 type="text"
                 name="fullName"
                 value={fullName}
@@ -347,7 +347,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               />
 
               <FormInput
-                label="CARRERA"
+                label="CAREER"
                 type="text"
                 name="career"
                 value={career}
@@ -362,14 +362,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               {/* Read-only Institutional Email with Verification Status Badge */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="mentor-label">CORREO INSTITUCIONAL</span>
+                  <span className="mentor-label">INSTITUTIONAL EMAIL</span>
                   {isEmailVerified ? (
                     <StatusBadge variant="confirmed" showDot>
-                      Verificado
+                      Verified
                     </StatusBadge>
                   ) : (
                     <StatusBadge variant="pending" showDot>
-                      Pendiente de verificación
+                      Pending verification
                     </StatusBadge>
                   )}
                 </div>
@@ -385,7 +385,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   size="md"
                   isLoading={updateProfileMutation.isPending}
                 >
-                  {updateProfileMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
+                  {updateProfileMutation.isPending ? 'Saving...' : 'Save changes'}
                 </Button>
               </div>
             </form>
@@ -397,21 +397,21 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               /* Locked State: Email Not Verified */
               <div className="mentor-card p-6 space-y-4 opacity-90 bg-slate-50/80">
                 <div className="flex items-center justify-between">
-                  <span className="mentor-label">MODO TUTOR</span>
-                  <StatusBadge variant="pending">Bloqueado</StatusBadge>
+                  <span className="mentor-label">TUTOR MODE</span>
+                  <StatusBadge variant="pending">Locked</StatusBadge>
                 </div>
 
                 <h2 className="font-heading text-lg font-bold text-noche">
-                  Activa tu perfil de Tutor
+                  Activate your Tutor profile
                 </h2>
 
                 <AlertBanner
                   variant="warning"
-                  message="Verifica tu correo institucional @uce.edu.ec para activar el Modo Tutor."
+                  message="Verify your institutional @uce.edu.ec email to activate Tutor Mode."
                 />
 
                 <Button type="button" variant="outline" fullWidth disabled>
-                  Activar Modo Tutor
+                  Activate Tutor Mode
                 </Button>
 
                 <Button
@@ -425,7 +425,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     )
                   }
                 >
-                  Ir a verificar mi correo
+                  Go to verify my email
                 </Button>
               </div>
             ) : !isTutorActive ? (
@@ -438,25 +438,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
                 <div className="space-y-4 pt-1">
                   <span className="inline-block font-sans text-[11px] font-semibold uppercase tracking-label text-turquesa">
-                    ENSEÑAR TAMBIÉN ES APRENDER
+                    TEACHING IS ALSO LEARNING
                   </span>
 
                   <h2 className="font-heading text-xl font-bold leading-snug text-white">
-                    Comparte lo que dominas como Tutor UCE
+                    Share what you master as a UCE Tutor
                   </h2>
 
                   <p className="font-sans text-xs leading-relaxed text-slate-300">
-                    Publica tutorías en tus materias aprobadas, define tus propios horarios y obtén ingresos verificados ayudando a tus compañeros.
+                    Publish tutoring in your approved subjects, set your own schedule and earn verified income helping your classmates.
                   </p>
 
                   <ul className="space-y-2 font-sans text-xs text-slate-200">
                     <li className="flex items-center gap-2">
                       <span className="h-1.5 w-1.5 rounded-full bg-turquesa shrink-0" />
-                      <span>Conservas tu cuenta y beneficios de Estudiante.</span>
+                      <span>You keep your account and Student benefits.</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <span className="h-1.5 w-1.5 rounded-full bg-cielo shrink-0" />
-                      <span>Pagos seguros liberados al cerrar cada sesión.</span>
+                      <span>Secure payments released when each session closes.</span>
                     </li>
                   </ul>
 
@@ -468,7 +468,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       fullWidth
                       onClick={() => setIsTutorModalOpen(true)}
                     >
-                      Activar Modo Tutor
+                      Activate Tutor Mode
                     </Button>
                   </div>
                 </div>
@@ -477,18 +477,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               /* Active Dual-Role State: STUDENT + TUTOR */
               <div className="mentor-card p-6 space-y-4 border-turquesa/40">
                 <div className="flex items-center justify-between">
-                  <span className="mentor-label">MODO TUTOR</span>
+                  <span className="mentor-label">TUTOR MODE</span>
                   <StatusBadge variant="confirmed" showDot>
-                    Activo
+                    Active
                   </StatusBadge>
                 </div>
 
                 <h2 className="font-heading text-lg font-bold text-noche">
-                  Rol de Tutor habilitado
+                  Tutor role enabled
                 </h2>
 
                 <p className="font-sans text-sm leading-relaxed text-slate-600">
-                  Tu cuenta opera en modo dual (STUDENT + TUTOR). Ya puedes administrar tus servicios, horarios y solicitudes entrantes.
+                  Your account works in dual mode (STUDENT + TUTOR). You can now manage your services, schedules and incoming requests.
                 </p>
 
                 <Button
@@ -497,7 +497,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   fullWidth
                   onClick={() => navigateTo('/tutor')}
                 >
-                  Abrir Panel de Tutor (/tutor)
+                  Open Tutor panel (/tutor)
                 </Button>
               </div>
             )}
@@ -515,20 +515,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         >
           <div className="w-full max-w-md rounded-3xl bg-white p-6 tablet:p-8 shadow-xl border border-mentor-border space-y-5">
             <div className="space-y-2">
-              <StatusBadge variant="info">Activación de rol dual</StatusBadge>
+              <StatusBadge variant="info">Dual role activation</StatusBadge>
               <h3
                 id="tutor-modal-title"
                 className="font-heading text-xl font-bold text-noche"
               >
-                ¿Activar Modo Tutor en tu cuenta?
+                Activate Tutor Mode on your account?
               </h3>
               <p className="font-sans text-sm leading-relaxed text-slate-600">
-                Al confirmar, <strong>conservarás tu rol actual de Estudiante (STUDENT)</strong> y se sumará el <strong>rol de Tutor (TUTOR)</strong> a tu misma cuenta institucional.
+                When you confirm, you will <strong>keep your current Student role (STUDENT)</strong> and the <strong>Tutor role (TUTOR)</strong> will be added to the same institutional account.
               </p>
             </div>
 
             <div className="rounded-2xl bg-hielo p-4 border border-mentor-border space-y-1.5">
-              <span className="mentor-label block">ROLES RESULTANTES</span>
+              <span className="mentor-label block">RESULTING ROLES</span>
               <div className="flex items-center gap-2 pt-1">
                 <StatusBadge variant="info">STUDENT</StatusBadge>
                 <span className="font-sans text-xs text-slate-400">+</span>
@@ -546,7 +546,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 disabled={activateTutorMutation.isPending}
                 onClick={() => setIsTutorModalOpen(false)}
               >
-                Cancelar
+                Cancel
               </Button>
               <Button
                 type="button"
@@ -556,8 +556,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 onClick={handleConfirmTutorActivation}
               >
                 {activateTutorMutation.isPending
-                  ? 'Activando...'
-                  : 'Confirmar y activar'}
+                  ? 'Activating...'
+                  : 'Confirm and activate'}
               </Button>
             </div>
           </div>
