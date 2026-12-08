@@ -18,7 +18,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { resolveRuntimeConfig } from '@/config';
+import { resolveRuntimeConfig, runtimeConfig } from '@/config';
 import {
   AuthProvider,
   RequireAuth,
@@ -138,6 +138,8 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
       status: 'initializing',
       errorMessage: null,
       sessionExpired: false,
+      isLoggingOut: false,
+      logoutErrorMessage: null,
     });
 
     keycloakClient.authenticated = false;
@@ -230,7 +232,7 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
       expect(useAuthStore.getState().status).toBe('unauthenticated');
     });
 
-    it('does not redirect to /login before keycloakClient.logout resolves', async () => {
+    const mockAuthenticatedKeycloak = () =>
       vi.spyOn(keycloakClient, 'init').mockImplementation(async () => {
         keycloakClient.authenticated = true;
         keycloakClient.token = FAKE_JWT;
@@ -244,6 +246,39 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
         return true;
       });
 
+    /** Mimics LoginPage: any visit to /login starts a Keycloak sign-in through useAuth().login. */
+    const LoginLauncher: React.FC = () => {
+      const { login } = useAuth();
+      React.useEffect(() => {
+        void login('/dashboard');
+      }, [login]);
+      return <LocationProbe testId="login-launcher" />;
+    };
+
+    const renderProtectedDashboard = () =>
+      render(
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <AuthProvider>
+            <Routes>
+              <Route element={<RequireAuth />}>
+                <Route
+                  path="/dashboard"
+                  element={
+                    <>
+                      <AuthActionsProbe />
+                      <LocationProbe />
+                    </>
+                  }
+                />
+              </Route>
+              <Route path="/login" element={<LoginLauncher />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>,
+      );
+
+    it('never starts a new login while Keycloak is closing the session', async () => {
+      mockAuthenticatedKeycloak();
       let resolveLogout!: () => void;
       keycloakClient.logout = vi.fn(
         () =>
@@ -252,115 +287,79 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
           }),
       );
 
-      render(
-        <MemoryRouter initialEntries={['/dashboard']}>
-          <AuthProvider>
-            <Routes>
-              <Route element={<RequireAuth />}>
-                <Route
-                  path="/dashboard"
-                  element={
-                    <>
-                      <AuthActionsProbe />
-                      <LocationProbe />
-                    </>
-                  }
-                />
-              </Route>
-              <Route path="/login" element={<LocationProbe />} />
-            </Routes>
-          </AuthProvider>
-        </MemoryRouter>,
-      );
-
+      renderProtectedDashboard();
       await waitFor(() => {
-        expect(screen.getByTestId('auth-state')).toHaveTextContent(
-          'auth:student@uce.edu.ec',
-        );
+        expect(screen.getByTestId('auth-state')).toHaveTextContent('auth:student@uce.edu.ec');
       });
 
       screen.getByRole('button', { name: 'Sign out' }).click();
-
       await waitFor(() => {
         expect(keycloakClient.logout).toHaveBeenCalledTimes(1);
       });
 
-      // While keycloakClient.logout is pending, RequireAuth must keep /dashboard active.
-      expect(screen.getByTestId('location-probe')).toHaveTextContent('/dashboard');
+      // Sign-out in progress: spinner instead of any redirect, session still in memory.
+      expect(screen.getByRole('status', { name: 'Cerrando sesión...' })).toBeInTheDocument();
+      expect(screen.queryByTestId('login-launcher')).not.toBeInTheDocument();
       expect(getInMemoryAuthSnapshot().accessToken).toBe(FAKE_JWT);
 
+      // The adapter promise settles when the navigation starts; the local cleanup that
+      // follows must not bounce the user to /login or call login().
       resolveLogout();
-
       await waitFor(() => {
         expect(useAuthStore.getState().status).toBe('unauthenticated');
       });
       expect(getInMemoryAuthSnapshot().accessToken).toBeNull();
+      expect(screen.getByRole('status', { name: 'Cerrando sesión...' })).toBeInTheDocument();
+      expect(screen.queryByTestId('login-launcher')).not.toBeInTheDocument();
+      expect(keycloakClient.login).not.toHaveBeenCalled();
     });
 
-    it('cleans up local session and navigates to /login if keycloakClient.logout fails', async () => {
-      vi.spyOn(keycloakClient, 'init')
-        .mockImplementationOnce(async () => {
-          keycloakClient.authenticated = true;
-          keycloakClient.token = FAKE_JWT;
-          keycloakClient.idToken = FAKE_JWT;
-          keycloakClient.tokenParsed = {
-            sub: 'user-1',
-            email: 'student@uce.edu.ec',
-            name: 'Ana Torres',
-            email_verified: true,
-          };
-          return true;
-        })
-        .mockImplementation(async () => {
-          // After a failed logout the local token is cleared, so a
-          // re-initialization must not report an authenticated session.
-          keycloakClient.authenticated = false;
-          return false;
-        });
-
-      keycloakClient.logout = vi
-        .fn()
-        .mockRejectedValue(new Error('Keycloak unreachable'));
-
-      render(
-        <MemoryRouter initialEntries={['/dashboard']}>
-          <AuthProvider>
-            <Routes>
-              <Route element={<RequireAuth />}>
-                <Route
-                  path="/dashboard"
-                  element={
-                    <>
-                      <AuthActionsProbe />
-                      <LocationProbe />
-                    </>
-                  }
-                />
-              </Route>
-              <Route path="/login" element={<LocationProbe />} />
-            </Routes>
-          </AuthProvider>
-        </MemoryRouter>,
-      );
-
+    it('signs out through the Keycloak end-session redirect to the public landing page', async () => {
+      mockAuthenticatedKeycloak();
+      renderProtectedDashboard();
       await waitFor(() => {
-        expect(screen.getByTestId('auth-state')).toHaveTextContent(
-          'auth:student@uce.edu.ec',
-        );
+        expect(screen.getByTestId('auth-state')).toHaveTextContent('auth:student@uce.edu.ec');
       });
 
-      // Drop the cached init promise so that the re-run triggered by the
-      // post-logout navigation calls the mocked init (which now reports
-      // an unauthenticated session) instead of reusing the cached `true`.
-      resetKeycloakInitForTests();
+      screen.getByRole('button', { name: 'Sign out' }).click();
+      await waitFor(() => {
+        expect(keycloakClient.logout).toHaveBeenCalledWith({
+          redirectUri: runtimeConfig.landingUrl,
+        });
+      });
+    });
+
+    it('keeps the session, reports the error and allows retrying when keycloakClient.logout fails', async () => {
+      mockAuthenticatedKeycloak();
+      keycloakClient.logout = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Keycloak unreachable'))
+        .mockResolvedValue(undefined);
+
+      renderProtectedDashboard();
+      await waitFor(() => {
+        expect(screen.getByTestId('auth-state')).toHaveTextContent('auth:student@uce.edu.ec');
+      });
 
       screen.getByRole('button', { name: 'Sign out' }).click();
 
       await waitFor(() => {
-        expect(screen.getByTestId('location-probe')).toHaveTextContent('/login');
+        expect(useAuthStore.getState().logoutErrorMessage).toBe(
+          'No se pudo cerrar la sesión. Inténtalo de nuevo.',
+        );
       });
-      expect(getInMemoryAuthSnapshot().accessToken).toBeNull();
-      expect(useAuthStore.getState().status).toBe('unauthenticated');
+      // Not presented as completed: still signed in, still on the dashboard, no login attempt.
+      expect(useAuthStore.getState().isLoggingOut).toBe(false);
+      expect(useAuthStore.getState().status).toBe('authenticated');
+      expect(getInMemoryAuthSnapshot().accessToken).toBe(FAKE_JWT);
+      expect(screen.getByTestId('location-probe')).toHaveTextContent('/dashboard');
+      expect(keycloakClient.login).not.toHaveBeenCalled();
+
+      screen.getByRole('button', { name: 'Sign out' }).click();
+      await waitFor(() => {
+        expect(keycloakClient.logout).toHaveBeenCalledTimes(2);
+      });
+      expect(useAuthStore.getState().logoutErrorMessage).toBeNull();
     });
   });
 
