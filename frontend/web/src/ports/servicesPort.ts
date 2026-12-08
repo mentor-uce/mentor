@@ -47,7 +47,7 @@ export interface Page<T> {
 export type PriceFilter = 'FREE' | 'UP_TO_4' | 'UP_TO_8';
 export type DayPeriod = 'MORNING' | 'AFTERNOON' | 'NIGHT';
 
-/** UI filter state mirroring the Figma "Buscar tutorías" filters. */
+/** UI filter state mirroring the Figma "Search tutoring" filters. */
 export interface ServiceSearchFilters {
   readonly q?: string;
   readonly subjectId?: string;
