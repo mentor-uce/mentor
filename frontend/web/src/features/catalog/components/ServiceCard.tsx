@@ -47,7 +47,9 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
           <p className="flex items-center gap-1.5 font-sans text-xs text-slate-500">
             <Stars rating={tutor.ratingAverage} />
             <span>
-              {rating === null ? 'Sin calificaciones' : `${rating} · ${tutor.ratingCount} tutorías`}
+              {rating === null || tutor.ratingCount === 0
+                ? 'Sin reseñas'
+                : `${rating} · ${tutor.ratingCount} ${tutor.ratingCount === 1 ? 'reseña' : 'reseñas'}`}
             </span>
           </p>
         </div>
