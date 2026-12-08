@@ -13,19 +13,6 @@ export interface ServiceCardProps {
   readonly onViewProfile?: (service: ServiceResponse) => void;
 }
 
-const Stars: React.FC<{ rating: number | null }> = ({ rating }) => {
-  const filled = Math.round(rating ?? 0);
-  return (
-    <span aria-hidden="true" className="inline-flex text-xs leading-none">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={i <= filled ? 'text-amber-400' : 'text-slate-300'}>
-          ★
-        </span>
-      ))}
-    </span>
-  );
-};
-
 /** Reusable tutoring service card, following the Figma "Buscar tutorías" result card. */
 export const ServiceCard: React.FC<ServiceCardProps> = ({
   service,
@@ -34,24 +21,16 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
   onViewProfile,
 }) => {
   const { tutor } = service;
-  const tutorName = `${tutor.firstName} ${tutor.lastName}`;
+  const tutorName = tutor.fullName ?? 'Tutor';
   const isFree = service.sessionPriceCents === 0;
-  const rating = tutor.ratingAverage === null ? null : tutor.ratingAverage.toFixed(1).replace('.', ',');
 
   return (
     <CardContainer variant="bordered" className="flex h-full flex-col gap-3 p-4">
       <div className="flex items-start gap-3">
-        <Avatar name={tutorName} src={tutor.avatarUrl ?? undefined} size="md" />
+        <Avatar name={tutorName} size="md" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-heading text-sm font-bold text-noche">{tutorName}</p>
-          <p className="flex items-center gap-1.5 font-sans text-xs text-slate-500">
-            <Stars rating={tutor.ratingAverage} />
-            <span>
-              {rating === null || tutor.ratingCount === 0
-                ? 'Sin reseñas'
-                : `${rating} · ${tutor.ratingCount} ${tutor.ratingCount === 1 ? 'reseña' : 'reseñas'}`}
-            </span>
-          </p>
+          <p className="truncate font-sans text-xs text-slate-500">{service.subject}</p>
         </div>
         <Badge variant={service.modality === 'VIRTUAL' ? 'info' : 'confirmed'}>
           {service.modality === 'VIRTUAL' ? 'Online' : 'Presencial'}
