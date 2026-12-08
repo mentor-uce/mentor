@@ -43,7 +43,7 @@ const ROWS: MockRow[] = [
 
 /**
  * Builds mock services shaped exactly like `ServiceResponseDto` (contract v2.1),
- * with next-available slots relative to `now` so "Hoy"/"Mañana" stay meaningful.
+ * with next-available slots relative to `now` so "Today"/"Tomorrow" stay meaningful.
  * Replaced by the real API in MEN-115.
  */
 export function buildMockServices(now: Date = new Date()): ServiceResponse[] {
