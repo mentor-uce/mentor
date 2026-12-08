@@ -11,9 +11,9 @@ import { AlertBanner, Button, Spinner } from '@/shared/ui';
 const PAGE_SIZE = 6;
 
 const SORT_OPTIONS = [
-  { value: 'ratingAverage,desc', label: 'Mejor calificación' },
-  { value: 'sessionPriceCents,asc', label: 'Menor precio' },
-  { value: 'createdAt,desc', label: 'Más recientes' },
+  { value: 'ratingAverage,desc', label: 'Best rated' },
+  { value: 'sessionPriceCents,asc', label: 'Lowest price' },
+  { value: 'createdAt,desc', label: 'Newest' },
 ] as const;
 
 const BASE_FILTERS: ServiceSearchFilters = {
@@ -30,12 +30,12 @@ function countActiveFilters(f: ServiceSearchFilters): number {
 export interface ServiceSearchPageProps {
   /** Overrides the data source (tests, Storybook). Defaults to the mock adapter. */
   readonly port?: ServicesPort;
-  /** Reference time for "Hoy"/"Mañana" labels (tests). */
+  /** Reference time for "Today"/"Tomorrow" labels (tests). */
   readonly now?: Date;
 }
 
 /**
- * Tutoring search page (MEN-112), following the Figma "E · Buscar tutorías" frame:
+ * Tutoring search page (MEN-112), following the Figma "E · Search tutoring" frame:
  * search box, filters card (apply / clear), sorted results grid and pagination.
  * Loading, empty and error states are handled explicitly.
  */
@@ -65,11 +65,11 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
       <header className="flex flex-col gap-4 tablet:flex-row tablet:items-start tablet:justify-between">
         <div className="space-y-1">
           <h1 className="font-heading text-2xl font-bold text-noche tablet:text-3xl">
-            Buscar tutorías
+            Search tutoring
           </h1>
           <p className="font-sans text-sm text-slate-600">
-            Filtra por materia, modalidad, horario, precio y calificación. Solo ves servicios con
-            espacios libres.
+            Filter by subject, modality, time of day, price and rating. You only see services with
+            free slots.
           </p>
         </div>
         <div className="flex items-center gap-2 tablet:w-80">
@@ -82,7 +82,7 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
           <Button
             variant="outline"
             size="sm"
-            aria-label={`Filtros (${activeCount} activos)`}
+            aria-label={`Filters (${activeCount} active)`}
             aria-expanded={filtersOpen}
             className="tablet:hidden"
             onClick={() => setFiltersOpen((v) => !v)}
@@ -107,13 +107,13 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="font-heading text-sm font-bold text-noche">
               {data
-                ? `Mostrando ${data.totalElements} ${data.totalElements === 1 ? 'tutoría' : 'tutorías'} con espacios libres`
-                : 'Buscando tutorías…'}
+                ? `Showing ${data.totalElements} tutoring ${data.totalElements === 1 ? 'service' : 'services'} with free slots`
+                : 'Searching tutoring…'}
             </p>
             <label className="flex items-center gap-2 font-sans text-xs font-semibold text-indigo">
-              Ordenar:
+              Sort:
               <select
-                aria-label="Ordenar por"
+                aria-label="Sort by"
                 value={applied.sort}
                 onChange={(e) => setApplied({ ...applied, sort: e.target.value, page: 0 })}
                 className="rounded-input border border-mentor-border bg-white px-2 py-1.5 font-sans text-xs font-semibold text-indigo"
@@ -130,18 +130,18 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
           {search.isLoading && (
             <div className="flex justify-center py-16" role="status">
               <Spinner />
-              <span className="sr-only">Cargando tutorías</span>
+              <span className="sr-only">Loading tutoring</span>
             </div>
           )}
 
           {search.isError && (
             <AlertBanner
               variant="error"
-              title="No pudimos cargar las tutorías"
-              message="Revisa tu conexión e inténtalo de nuevo."
+              title="We could not load the tutoring services"
+              message="Check your connection and try again."
               action={
                 <Button size="sm" variant="outline" onClick={() => void search.refetch()}>
-                  Reintentar
+                  Retry
                 </Button>
               }
             />
@@ -150,13 +150,13 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
           {data && data.content.length === 0 && (
             <div className="space-y-3 rounded-2xl border border-mentor-border bg-white p-8 text-center">
               <h2 className="font-heading text-lg font-bold text-noche">
-                No encontramos tutorías
+                No tutoring found
               </h2>
               <p className="font-sans text-sm text-slate-600">
-                Prueba con otros filtros o una búsqueda distinta.
+                Try other filters or a different search.
               </p>
               <Button variant="outline" size="sm" onClick={clear}>
-                Limpiar filtros
+                Clear filters
               </Button>
             </div>
           )}
@@ -171,17 +171,17 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
                 ))}
               </ul>
               {data.totalPages > 1 && (
-                <nav aria-label="Paginación" className="flex items-center justify-between">
+                <nav aria-label="Pagination" className="flex items-center justify-between">
                   <Button
                     variant="outline"
                     size="sm"
                     disabled={data.page === 0}
                     onClick={() => setApplied({ ...applied, page: data.page - 1 })}
                   >
-                    Anterior
+                    Previous
                   </Button>
                   <span className="font-sans text-sm text-slate-600">
-                    Página {data.page + 1} de {data.totalPages}
+                    Page {data.page + 1} of {data.totalPages}
                   </span>
                   <Button
                     variant="outline"
@@ -189,7 +189,7 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
                     disabled={data.page + 1 >= data.totalPages}
                     onClick={() => setApplied({ ...applied, page: data.page + 1 })}
                   >
-                    Siguiente
+                    Next
                   </Button>
                 </nav>
               )}
