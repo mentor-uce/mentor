@@ -66,11 +66,14 @@ export function useActivateTutorRoleMutation() {
   return useMutation<ActivateTutorRoleResponse, ApiGatewayError, void>({
     mutationFn: activateTutorRole,
     onSuccess: (result) => {
-      queryClient.setQueryData(identityQueryKeys.me(), result.user);
-      updateUser({
-        roles: result.user.roles,
-        emailVerified: result.user.emailVerified,
-      });
+      // Keep the cached profile and the in-memory session in sync so the tutor
+      // menu and the profile card update without signing in again.
+      queryClient.setQueryData<UserProfileResponse>(
+        identityQueryKeys.me(),
+        (previous) =>
+          previous ? { ...previous, roles: result.roles } : previous,
+      );
+      updateUser({ roles: result.roles });
     },
   });
 }
