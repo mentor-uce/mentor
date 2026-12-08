@@ -14,3 +14,11 @@ export type {
   RealtimePort,
   RealtimeTokenProvider,
 } from './realtimePort';
+export type {
+  Page,
+  ServiceModality,
+  ServiceResponse,
+  ServiceSearchFilters,
+  ServicesPort,
+  ServiceTutorSummary,
+} from './servicesPort';
