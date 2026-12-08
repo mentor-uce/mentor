@@ -15,6 +15,7 @@ import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { UnauthorizedPage } from '@/pages/auth/UnauthorizedPage';
 import { VerifyEmailPendingPage } from '@/pages/auth/VerifyEmailPendingPage';
 import { VerifyEmailResultPage } from '@/pages/auth/VerifyEmailResultPage';
+import { ServiceDetailPage } from '@/pages/catalog/ServiceDetailPage';
 import { ServiceSearchPage } from '@/pages/catalog/ServiceSearchPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { Badge, Button, CardContainer } from '@/shared/ui';
@@ -161,6 +162,7 @@ export const AppRouter: React.FC = () => {
           <Route element={<RequireVerified />}>
             <Route element={<RequireRole allowedRoles={['STUDENT']} />}>
               <Route path="/search" element={<ServiceSearchPage />} />
+              <Route path="/search/:serviceId" element={<ServiceDetailPage />} />
             </Route>
           </Route>
 
