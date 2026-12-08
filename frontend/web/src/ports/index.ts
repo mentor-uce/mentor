@@ -15,13 +15,10 @@ export type {
   RealtimeTokenProvider,
 } from './realtimePort';
 export type {
-  DayPeriod,
   Page,
-  PriceFilter,
   ServiceModality,
   ServiceResponse,
   ServiceSearchFilters,
   ServicesPort,
-  ServiceSubjectOption,
   ServiceTutorSummary,
 } from './servicesPort';
