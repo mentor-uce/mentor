@@ -1,20 +1,20 @@
 import type { Page, ServiceResponse, ServiceSubjectOption } from '@/ports/servicesPort';
 
-/** Subject chips in the order shown by the Figma "Buscar tutorías" frame (the real API sorts by name). */
+/** Subject chips in the order shown by the Figma search frame (the real API sorts by name). */
 export const MOCK_SUBJECTS: ServiceSubjectOption[] = [
-  { id: 'subject-calculo', name: 'Cálculo' },
-  { id: 'subject-fisica', name: 'Física' },
-  { id: 'subject-estadistica', name: 'Estadística' },
-  { id: 'subject-programacion', name: 'Programación' },
-  { id: 'subject-algebra', name: 'Álgebra' },
+  { id: 'subject-calculus', name: 'Calculus' },
+  { id: 'subject-physics', name: 'Physics' },
+  { id: 'subject-statistics', name: 'Statistics' },
+  { id: 'subject-programming', name: 'Programming' },
+  { id: 'subject-algebra', name: 'Algebra' },
 ];
 
 const CATEGORY: Record<string, string> = {
-  'subject-calculo': 'Matemáticas',
-  'subject-fisica': 'Ciencias',
-  'subject-estadistica': 'Matemáticas',
-  'subject-programacion': 'Sistemas',
-  'subject-algebra': 'Matemáticas',
+  'subject-calculus': 'Mathematics',
+  'subject-physics': 'Sciences',
+  'subject-statistics': 'Mathematics',
+  'subject-programming': 'Computing',
+  'subject-algebra': 'Mathematics',
 };
 
 interface MockRow {
@@ -33,12 +33,12 @@ interface MockRow {
 
 /** Tutors and services shown in the Figma frame. */
 const ROWS: MockRow[] = [
-  { n: 1, first: 'Ana', last: 'Morales', rating: 4.9, count: 32, subjectId: 'subject-calculo', title: 'Cálculo I · Derivadas', modality: 'VIRTUAL', dayOffset: 0, hour: 16, hourlyCents: 400 },
-  { n: 2, first: 'Luis', last: 'Paredes', rating: 4.8, count: 41, subjectId: 'subject-fisica', title: 'Física II · Mecánica', modality: 'VIRTUAL', dayOffset: 0, hour: 18, hourlyCents: 350 },
-  { n: 3, first: 'María', last: 'Cevallos', rating: 4.9, count: 28, subjectId: 'subject-estadistica', title: 'Estadística · R y SPSS', modality: 'PRESENCIAL', dayOffset: 1, hour: 10, hourlyCents: 400 },
-  { n: 4, first: 'Jorge', last: 'Ríos', rating: 5.0, count: 17, subjectId: 'subject-programacion', title: 'Programación · Python', modality: 'VIRTUAL', dayOffset: 1, hour: 15, hourlyCents: null },
-  { n: 5, first: 'Karla', last: 'Núñez', rating: 4.6, count: 22, subjectId: 'subject-algebra', title: 'Álgebra lineal', modality: 'PRESENCIAL', dayOffset: 3, hour: 9, hourlyCents: 300 },
-  { n: 6, first: 'Diego', last: 'Cando', rating: 4.5, count: 19, subjectId: 'subject-calculo', title: 'Cálculo II · Integrales', modality: 'VIRTUAL', dayOffset: 3, hour: 14, hourlyCents: 450 },
+  { n: 1, first: 'Ana', last: 'Morales', rating: 4.9, count: 32, subjectId: 'subject-calculus', title: 'Calculus I · Derivatives', modality: 'VIRTUAL', dayOffset: 0, hour: 16, hourlyCents: 400 },
+  { n: 2, first: 'Luis', last: 'Paredes', rating: 4.8, count: 41, subjectId: 'subject-physics', title: 'Physics II · Mechanics', modality: 'VIRTUAL', dayOffset: 0, hour: 18, hourlyCents: 350 },
+  { n: 3, first: 'María', last: 'Cevallos', rating: 4.9, count: 28, subjectId: 'subject-statistics', title: 'Statistics · R and SPSS', modality: 'PRESENCIAL', dayOffset: 1, hour: 10, hourlyCents: 400 },
+  { n: 4, first: 'Jorge', last: 'Ríos', rating: 5.0, count: 17, subjectId: 'subject-programming', title: 'Programming · Python', modality: 'VIRTUAL', dayOffset: 1, hour: 15, hourlyCents: null },
+  { n: 5, first: 'Karla', last: 'Núñez', rating: 4.6, count: 22, subjectId: 'subject-algebra', title: 'Linear algebra', modality: 'PRESENCIAL', dayOffset: 3, hour: 9, hourlyCents: 300 },
+  { n: 6, first: 'Diego', last: 'Cando', rating: 4.5, count: 19, subjectId: 'subject-calculus', title: 'Calculus II · Integrals', modality: 'VIRTUAL', dayOffset: 3, hour: 14, hourlyCents: 450 },
 ];
 
 /**
@@ -53,7 +53,7 @@ export function buildMockServices(now: Date = new Date()): ServiceResponse[] {
     return {
       id: `00000000-0000-4000-8000-0000000002${String(r.n).padStart(2, '0')}`,
       title: r.title,
-      description: `Tutoría de ${r.title}`,
+      description: `Tutoring in ${r.title}`,
       subject: { id: subject.id, name: subject.name, categoryName: CATEGORY[subject.id] },
       modality: r.modality,
       meetingPoint: null,
