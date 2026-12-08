@@ -12,29 +12,29 @@ export interface ServiceFiltersProps {
   readonly filters: ServiceSearchFilters;
   readonly subjects: ServiceSubjectOption[];
   readonly onChange: (next: ServiceSearchFilters) => void;
-  /** "Aplicar filtros": commits the draft selection to the search. */
+  /** "Apply filters": commits the draft selection to the search. */
   readonly onApply: () => void;
-  /** "Limpiar": clears every filter. */
+  /** "Clear": clears every filter. */
   readonly onClear: () => void;
 }
 
 const MODALITIES: ReadonlyArray<{ value: ServiceModality; label: string }> = [
   { value: 'VIRTUAL', label: 'Online' },
-  { value: 'PRESENCIAL', label: 'Presencial' },
+  { value: 'PRESENCIAL', label: 'In person' },
 ];
 const PERIODS: ReadonlyArray<{ value: DayPeriod; label: string }> = [
-  { value: 'MORNING', label: 'Mañana' },
-  { value: 'AFTERNOON', label: 'Tarde' },
-  { value: 'NIGHT', label: 'Noche' },
+  { value: 'MORNING', label: 'Morning' },
+  { value: 'AFTERNOON', label: 'Afternoon' },
+  { value: 'NIGHT', label: 'Night' },
 ];
 const PRICES: ReadonlyArray<{ value: PriceFilter; label: string }> = [
-  { value: 'FREE', label: 'Gratis' },
-  { value: 'UP_TO_4', label: 'Hasta $4' },
-  { value: 'UP_TO_8', label: 'Hasta $8 (tope)' },
+  { value: 'FREE', label: 'Free' },
+  { value: 'UP_TO_4', label: 'Up to $4' },
+  { value: 'UP_TO_8', label: 'Up to $8 (cap)' },
 ];
 const RATINGS: ReadonlyArray<{ value: 4 | 4.5; label: string }> = [
-  { value: 4.5, label: '4,5 o más' },
-  { value: 4, label: '4,0 o más' },
+  { value: 4.5, label: '4.5 or more' },
+  { value: 4, label: '4.0 or more' },
 ];
 
 interface ChipProps {
@@ -84,48 +84,48 @@ export const ServiceFilters: React.FC<ServiceFiltersProps> = ({
   return (
     <div
       className="space-y-5 rounded-2xl border border-mentor-border bg-white p-5"
-      aria-label="Filtros de búsqueda"
+      aria-label="Search filters"
       role="group"
     >
       <div className="flex items-center justify-between">
-        <h2 className="font-heading text-base font-bold text-noche">Filtros</h2>
+        <h2 className="font-heading text-base font-bold text-noche">Filters</h2>
         <button
           type="button"
           onClick={onClear}
           className="font-sans text-xs font-semibold text-indigo hover:underline"
         >
-          Limpiar
+          Clear
         </button>
       </div>
-      <Group label="Materia">
+      <Group label="Subject">
         {subjects.map((s) => (
           <Chip key={s.id} selected={filters.subjectId === s.id} onClick={() => toggle('subjectId', s.id)}>
             {s.name}
           </Chip>
         ))}
       </Group>
-      <Group label="Modalidad">
+      <Group label="Modality">
         {MODALITIES.map((m) => (
           <Chip key={m.value} selected={filters.modality === m.value} onClick={() => toggle('modality', m.value)}>
             {m.label}
           </Chip>
         ))}
       </Group>
-      <Group label="Horario">
+      <Group label="Time of day">
         {PERIODS.map((p) => (
           <Chip key={p.value} selected={filters.period === p.value} onClick={() => toggle('period', p.value)}>
             {p.label}
           </Chip>
         ))}
       </Group>
-      <Group label="Precio por hora">
+      <Group label="Price per hour">
         {PRICES.map((p) => (
           <Chip key={p.value} selected={filters.price === p.value} onClick={() => toggle('price', p.value)}>
             {p.label}
           </Chip>
         ))}
       </Group>
-      <Group label="Calificación">
+      <Group label="Rating">
         {RATINGS.map((r) => (
           <Chip key={r.value} selected={filters.minRating === r.value} onClick={() => toggle('minRating', r.value)}>
             {r.label}
@@ -133,7 +133,7 @@ export const ServiceFilters: React.FC<ServiceFiltersProps> = ({
         ))}
       </Group>
       <Button variant="primary" fullWidth onClick={onApply}>
-        Aplicar filtros
+        Apply filters
       </Button>
     </div>
   );
@@ -150,7 +150,7 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ value, onChange }) => (
     type="search"
     value={value}
     onChange={(e) => onChange(e.target.value)}
-    placeholder="Buscar por materia o tutor"
-    aria-label="Buscar tutorías"
+    placeholder="Search by subject or tutor"
+    aria-label="Search tutoring"
   />
 );

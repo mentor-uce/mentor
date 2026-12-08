@@ -5,11 +5,11 @@ import { formatNextSlot, formatPriceCents } from '../model/buildSearchParams';
 
 export interface ServiceCardProps {
   readonly service: ServiceResponse;
-  /** Reference time for "Hoy"/"Mañana" labels (injectable for tests). */
+  /** Reference time for "Today"/"Tomorrow" labels (injectable for tests). */
   readonly now?: Date;
-  /** "Solicitar tutoría" action (booking flow, later tasks). */
+  /** "Request tutoring" action (booking flow, later tasks). */
   readonly onRequest?: (service: ServiceResponse) => void;
-  /** "Ver perfil" action (service/tutor detail, MEN-114). */
+  /** "View profile" action (service/tutor detail, MEN-114). */
   readonly onViewProfile?: (service: ServiceResponse) => void;
 }
 
@@ -26,7 +26,7 @@ const Stars: React.FC<{ rating: number | null }> = ({ rating }) => {
   );
 };
 
-/** Reusable tutoring service card, following the Figma "Buscar tutorías" result card. */
+/** Reusable tutoring service card, following the Figma search result card. */
 export const ServiceCard: React.FC<ServiceCardProps> = ({
   service,
   now,
@@ -36,7 +36,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
   const { tutor } = service;
   const tutorName = `${tutor.firstName} ${tutor.lastName}`;
   const isFree = service.sessionPriceCents === 0;
-  const rating = tutor.ratingAverage === null ? null : tutor.ratingAverage.toFixed(1).replace('.', ',');
+  const rating = tutor.ratingAverage === null ? null : tutor.ratingAverage.toFixed(1);
 
   return (
     <CardContainer variant="bordered" className="flex h-full flex-col gap-3 p-4">
@@ -48,13 +48,13 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
             <Stars rating={tutor.ratingAverage} />
             <span>
               {rating === null || tutor.ratingCount === 0
-                ? 'Sin reseñas'
-                : `${rating} · ${tutor.ratingCount} ${tutor.ratingCount === 1 ? 'reseña' : 'reseñas'}`}
+                ? 'No reviews'
+                : `${rating} · ${tutor.ratingCount} ${tutor.ratingCount === 1 ? 'review' : 'reviews'}`}
             </span>
           </p>
         </div>
         <Badge variant={service.modality === 'VIRTUAL' ? 'info' : 'confirmed'}>
-          {service.modality === 'VIRTUAL' ? 'Online' : 'Presencial'}
+          {service.modality === 'VIRTUAL' ? 'Online' : 'In person'}
         </Badge>
       </div>
 
@@ -62,21 +62,21 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
 
       <div className="flex items-center justify-between gap-3 font-sans text-xs">
         <span className="italic text-slate-500">
-          Próximo espacio: {formatNextSlot(service.nextAvailableSlotAt, now)}
+          Next slot: {formatNextSlot(service.nextAvailableSlotAt, now)}
         </span>
         <span className="font-heading text-sm font-bold text-indigo">
           {isFree || service.hourlyPriceCents === null
-            ? 'Gratis'
-            : `${formatPriceCents(service.hourlyPriceCents)} / hora`}
+            ? 'Free'
+            : `${formatPriceCents(service.hourlyPriceCents)} / hour`}
         </span>
       </div>
 
       <div className="mt-auto grid grid-cols-2 gap-2">
         <Button size="sm" variant="primary" onClick={() => onRequest?.(service)}>
-          Solicitar tutoría
+          Request tutoring
         </Button>
         <Button size="sm" variant="outline" onClick={() => onViewProfile?.(service)}>
-          Ver perfil
+          View profile
         </Button>
       </div>
     </CardContainer>
