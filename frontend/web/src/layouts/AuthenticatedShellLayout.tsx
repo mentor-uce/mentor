@@ -1,7 +1,15 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/identity';
-import { Badge, Icon, SidebarNavigation, SidebarNavItem, TopNavbar } from '@/shared/ui';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Icon,
+  SidebarNavigation,
+  SidebarNavItem,
+  TopNavbar,
+} from '@/shared/ui';
 
 /**
  * Context indicating that a child page is already hosted inside
@@ -24,7 +32,7 @@ export function useIsInsideAuthenticatedShell(): boolean {
 export const AuthenticatedShellLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, hasRole, logout } = useAuth();
+  const { user, hasRole, logout, logoutErrorMessage } = useAuth();
 
   const isTutor = hasRole('TUTOR');
   const isAdmin = hasRole('ADMIN');
@@ -144,6 +152,20 @@ export const AuthenticatedShellLayout: React.FC = () => {
           />
 
           <main className="flex-1 p-4 mobile-lg:p-6 tablet:p-8">
+            {logoutErrorMessage && (
+              <div className="mb-4">
+                <AlertBanner
+                  variant="error"
+                  title="No se pudo cerrar la sesión"
+                  message={logoutErrorMessage}
+                  action={
+                    <Button size="sm" variant="outline" onClick={handleLogout}>
+                      Reintentar
+                    </Button>
+                  }
+                />
+              </div>
+            )}
             <Outlet />
           </main>
         </div>
