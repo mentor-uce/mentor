@@ -1,30 +1,26 @@
 import React, { useState } from 'react';
 import { ServiceCard } from '@/features/catalog/components/ServiceCard';
 import { SearchBox, ServiceFilters } from '@/features/catalog/components/ServiceFilters';
-import {
-  useServiceSearchQuery,
-  useServiceSubjectsQuery,
-} from '@/features/catalog/hooks/useServiceSearchQuery';
+import { useServiceSearchQuery } from '@/features/catalog/hooks/useServiceSearchQuery';
 import type { ServicesPort, ServiceSearchFilters } from '@/ports';
 import { AlertBanner, Button, Spinner } from '@/shared/ui';
 
 const PAGE_SIZE = 6;
 
 const SORT_OPTIONS = [
-  { value: 'ratingAverage,desc', label: 'Mejor calificación' },
-  { value: 'sessionPriceCents,asc', label: 'Menor precio' },
   { value: 'createdAt,desc', label: 'Más recientes' },
+  { value: 'title,asc', label: 'Título (A-Z)' },
 ] as const;
 
 const BASE_FILTERS: ServiceSearchFilters = {
-  sort: 'ratingAverage,desc',
+  sort: 'createdAt,desc',
   page: 0,
   size: PAGE_SIZE,
 };
 
-/** Counts the active filter groups (subject, modality, period, price, rating). */
+/** Counts the active filter groups (modality). */
 function countActiveFilters(f: ServiceSearchFilters): number {
-  return [f.subjectId, f.modality, f.period, f.price, f.minRating].filter((v) => v !== undefined).length;
+  return [f.modality].filter((v) => v !== undefined).length;
 }
 
 export interface ServiceSearchPageProps {
@@ -46,16 +42,15 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const search = useServiceSearchQuery(applied, port);
-  const subjects = useServiceSubjectsQuery(port);
   const data = search.data;
   const activeCount = countActiveFilters(applied);
 
   const apply = () => {
-    setApplied({ ...draft, q: applied.q, sort: applied.sort, page: 0 });
+    setApplied({ ...draft, subject: applied.subject, sort: applied.sort, page: 0 });
     setFiltersOpen(false);
   };
   const clear = () => {
-    const cleared = { ...BASE_FILTERS, q: applied.q, sort: applied.sort };
+    const cleared = { ...BASE_FILTERS, subject: applied.subject, sort: applied.sort };
     setDraft(cleared);
     setApplied(cleared);
   };
@@ -68,15 +63,14 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
             Buscar tutorías
           </h1>
           <p className="font-sans text-sm text-slate-600">
-            Filtra por materia, modalidad, horario, precio y calificación. Solo ves servicios con
-            espacios libres.
+            Busca por materia y filtra por modalidad.
           </p>
         </div>
         <div className="flex items-center gap-2 tablet:w-80">
           <div className="flex-1">
             <SearchBox
-              value={applied.q ?? ''}
-              onChange={(q) => setApplied({ ...applied, q, page: 0 })}
+              value={applied.subject ?? ''}
+              onChange={(subject) => setApplied({ ...applied, subject, page: 0 })}
             />
           </div>
           <Button
@@ -96,7 +90,6 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
         <aside className={`${filtersOpen ? 'block' : 'hidden'} tablet:block`}>
           <ServiceFilters
             filters={draft}
-            subjects={subjects.data ?? []}
             onChange={setDraft}
             onApply={apply}
             onClear={clear}
@@ -107,7 +100,7 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="font-heading text-sm font-bold text-noche">
               {data
-                ? `Mostrando ${data.totalElements} ${data.totalElements === 1 ? 'tutoría' : 'tutorías'} con espacios libres`
+                ? `Mostrando ${data.totalElements} ${data.totalElements === 1 ? 'tutoría' : 'tutorías'}`
                 : 'Buscando tutorías…'}
             </p>
             <label className="flex items-center gap-2 font-sans text-xs font-semibold text-indigo">
