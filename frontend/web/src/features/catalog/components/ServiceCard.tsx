@@ -9,7 +9,7 @@ export interface ServiceCardProps {
   readonly now?: Date;
   /** "Solicitar tutoría" action (booking flow, later tasks). */
   readonly onRequest?: (service: ServiceResponse) => void;
-  /** "Ver perfil" action (service/tutor detail, MEN-114). */
+  /** "Ver perfil" action: opens the service detail (MEN-114). */
   readonly onViewProfile?: (service: ServiceResponse) => void;
 }
 
