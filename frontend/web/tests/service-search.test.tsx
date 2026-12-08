@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ServicesMockAdapter } from '@/adapters/servicesMockAdapter';
 import { buildSearchParams, formatNextSlot, formatPriceCents } from '@/features/catalog/model/buildSearchParams';
@@ -16,7 +17,9 @@ function renderPage(port: ServicesPort) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ServiceSearchPage port={port} />
+      <MemoryRouter>
+        <ServiceSearchPage port={port} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
