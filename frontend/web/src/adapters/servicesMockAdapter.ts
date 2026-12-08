@@ -1,0 +1,50 @@
+import { MOCK_SERVICES, paginateMock } from '@/features/catalog/model/serviceMocks';
+import type {
+  Page,
+  ServiceResponse,
+  ServiceSearchFilters,
+  ServicesPort,
+} from '@/ports';
+
+function applyFilters(items: ServiceResponse[], f: ServiceSearchFilters): ServiceResponse[] {
+  const subject = f.subject?.trim().toLowerCase();
+  return items.filter((s) => {
+    if (subject && !s.subject.toLowerCase().includes(subject)) return false;
+    if (f.modality && s.modality !== f.modality) return false;
+    return true;
+  });
+}
+
+function applySort(items: ServiceResponse[], sort?: string): ServiceResponse[] {
+  const [field, dir = 'asc'] = (sort ?? 'createdAt,desc').split(',');
+  const sign = dir === 'desc' ? -1 : 1;
+  const value = (s: ServiceResponse): number | string => {
+    if (field === 'title') return s.title;
+    if (field === 'sessionPriceCents') return s.sessionPriceCents;
+    return s.createdAt;
+  };
+  return [...items].sort((a, b) => {
+    const [x, y] = [value(a), value(b)];
+    return (x < y ? -1 : x > y ? 1 : a.id.localeCompare(b.id)) * sign;
+  });
+}
+
+/**
+ * Mock `ServicesPort` implementation shaped exactly like the API contract.
+ * Replaced by the real REST adapter in MEN-115.
+ */
+export class ServicesMockAdapter implements ServicesPort {
+  constructor(
+    private readonly items: ServiceResponse[] = MOCK_SERVICES,
+    private readonly latencyMs = 0,
+  ) {}
+
+  async search(filters: ServiceSearchFilters): Promise<Page<ServiceResponse>> {
+    if (this.latencyMs > 0) await new Promise((r) => setTimeout(r, this.latencyMs));
+    const filtered = applySort(applyFilters(this.items, filters), filters.sort);
+    return paginateMock(filtered, filters.page ?? 0, filters.size ?? 20);
+  }
+
+}
+
+export const servicesMockAdapter = new ServicesMockAdapter(MOCK_SERVICES, 250);
