@@ -29,6 +29,17 @@ The Vite project goes in the root of this repository (`npm create vite@latest . 
 
 The API, databases and Keycloak start from `backend` with `docker compose up -d`.
 
+## Storybook (MEN-129)
+
+Storybook renders UI components in isolation with the same Tailwind setup and `@mentor/design-system` tokens as the app (http://localhost:6006):
+
+```bash
+npm run storybook         # dev server
+npm run build-storybook   # static build in storybook-static/ (ignored by git)
+```
+
+Stories live next to their components as `*.stories.tsx` under `src/`. The `Design System/Tokens` page shows the official colors, gradients, typography, radii and shadows.
+
 ## Runtime API Gateway Configuration & REST Integration
 
 - Runtime URL resolution uses `window.__MENTOR_CONFIG__` (`public/config.js`) with fallback to `VITE_API_BASE_URL` and `/api/v1`.

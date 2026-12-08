@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build",
     "pretest": "node --test ../tests/*.test.mjs",
     "test": "vitest"
   },
@@ -21,6 +23,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@storybook/react-vite": "^10.6.10",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
@@ -30,6 +33,7 @@
     "autoprefixer": "^10.4.20",
     "jsdom": "^26.1.0",
     "postcss": "^8.4.49",
+    "storybook": "^10.6.10",
     "tailwindcss": "^3.4.17",
     "typescript": "~5.7.2",
     "vite": "^6.1.0",
