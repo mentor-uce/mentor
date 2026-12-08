@@ -43,6 +43,14 @@ function json(config: InternalAxiosRequestConfig, status: number, data: unknown)
   return { data, status, statusText: status < 300 ? 'OK' : 'Error', headers: {}, config };
 }
 
+function tutorRoleBody(tokenRefreshRequired: boolean) {
+  return {
+    user: { ...STUDENT, emailVerified: true, roles: ['STUDENT', 'TUTOR'] },
+    tokenRefreshRequired,
+    message: 'Tutor role activated',
+  };
+}
+
 describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => {
   const originalAdapter = httpClient.defaults.adapter;
   const requests: InternalAxiosRequestConfig[] = [];
@@ -51,7 +59,12 @@ describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => 
 
   const adapter: AxiosAdapter = async (config) => {
     requests.push(config);
-    if (config.url === '/users/me/tutor-role') return tutorRoleReply(config);
+    if (config.url === '/users/me/tutor-role') {
+      const reply = await tutorRoleReply(config);
+      // The backend now persists the new role, so the profile reload returns it.
+      if (reply.status < 300) profile = { emailVerified: true, roles: ['STUDENT', 'TUTOR'] };
+      return reply;
+    }
     return json(config, 200, { ...STUDENT, ...profile });
   };
 
@@ -87,11 +100,7 @@ describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => 
     keycloakClient.updateToken = vi.fn().mockResolvedValue(true);
     vi.spyOn(socketIoRealtimeAdapter, 'refreshAuth').mockResolvedValue(undefined);
     tutorRoleReply = async (config) =>
-      json(config, 200, {
-        userId: STUDENT.id,
-        roles: ['STUDENT', 'TUTOR'],
-        tokenRefreshRequired: true,
-      });
+      json(config, 200, tutorRoleBody(true));
   });
 
   afterEach(() => {
@@ -158,7 +167,7 @@ describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => 
 
   it('does not refresh the token when the backend does not ask for it', async () => {
     tutorRoleReply = async (config) =>
-      json(config, 200, { userId: STUDENT.id, roles: ['STUDENT', 'TUTOR'], tokenRefreshRequired: false });
+      json(config, 200, tutorRoleBody(false));
     signIn(true, ['STUDENT']);
     renderProfile();
 
