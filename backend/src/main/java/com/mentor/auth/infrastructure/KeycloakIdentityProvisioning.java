@@ -91,4 +91,47 @@ public class KeycloakIdentityProvisioning implements IdentityProvisioning {
     public record Token(String access_token) {
         @Override public String toString() { return "ProvisioningToken[redacted]"; }
     }
+
+    @Override
+    public boolean assignTutorRole(String keycloakUserId) {
+        try {
+            String access = token();
+            List<?> currentRoles = http.get()
+                    .uri(base + "/admin/realms/{realm}/users/{id}/role-mappings/realm", realm, keycloakUserId)
+                    .headers(headers -> headers.setBearerAuth(access))
+                    .retrieve()
+                    .body(List.class);
+            boolean alreadyTutor = currentRoles != null && currentRoles.stream()
+                    .anyMatch(item -> item instanceof Map<?, ?> map && "TUTOR".equals(map.get("name")));
+            if (alreadyTutor) {
+                return false;
+            }
+            var tutorRole = http.get()
+                    .uri(base + "/admin/realms/{realm}/roles/TUTOR", realm)
+                    .headers(headers -> headers.setBearerAuth(access))
+                    .retrieve()
+                    .body(Map.class);
+            if (tutorRole == null || !"TUTOR".equals(tutorRole.get("name"))) {
+                throw new RegistrationFailure(503, "Tutor role provisioning is unavailable");
+            }
+            http.post()
+                    .uri(base + "/admin/realms/{realm}/users/{id}/role-mappings/realm", realm, keycloakUserId)
+                    .headers(headers -> headers.setBearerAuth(access))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(List.of(tutorRole))
+                    .retrieve()
+                    .toBodilessEntity();
+            return true;
+        } catch (RegistrationFailure known) {
+            throw known;
+        } catch (RestClientResponseException response) {
+            if (response.getStatusCode().value() == 404) {
+                throw new RegistrationFailure(404, "User identity was not found");
+            }
+            throw new RegistrationFailure(503, "Tutor role activation is temporarily unavailable");
+        } catch (RuntimeException failure) {
+            throw new RegistrationFailure(503, "Tutor role activation is temporarily unavailable");
+        }
+    }
+
 }

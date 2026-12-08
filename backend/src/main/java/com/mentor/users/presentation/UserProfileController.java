@@ -1,35 +1,75 @@
 package com.mentor.users.presentation;
 
-import java.util.List;
-
+import com.mentor.users.application.ActivateTutorRoleUseCase;
+import com.mentor.users.application.UserProfileRepository;
+import com.mentor.users.domain.StudentProfile;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Read-only identity projection; persisted profile editing is a separate use case. */
+/** Identity projection and tutor mode self-activation endpoint. */
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserProfileController {
-    private final com.mentor.users.application.UserProfileRepository profiles;
-    public UserProfileController(com.mentor.users.application.UserProfileRepository profiles) { this.profiles=profiles; }
+
+    private final UserProfileRepository profiles;
+    private final ActivateTutorRoleUseCase activateTutorRole;
+
+    public UserProfileController(UserProfileRepository profiles, ActivateTutorRoleUseCase activateTutorRole) {
+        this.profiles = profiles;
+        this.activateTutorRole = activateTutorRole;
+    }
+
     @GetMapping("/me")
     @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Get authenticated user profile")
     public ProfileResponse me(@AuthenticationPrincipal Jwt jwt, Authentication authentication) {
-        var roles = authentication.getAuthorities().stream().map(GrantedAuthority::getAuthority)
-                .filter(role -> List.of("ROLE_STUDENT", "ROLE_TUTOR", "ROLE_ADMIN").contains(role))
-                .map(role -> role.substring(5)).distinct().sorted().toList();
+        return buildProfile(jwt, extractRoles(authentication));
+    }
+
+    @PostMapping("/me/tutor-role")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Activate tutor role for verified student account")
+    public TutorRoleResponse activateTutorRole(@AuthenticationPrincipal Jwt jwt, Authentication authentication) {
+        List<String> currentRoles = extractRoles(authentication);
+        boolean emailVerified = Boolean.TRUE.equals(jwt.getClaims().get("email_verified"));
+        var outcome = activateTutorRole.execute(jwt.getSubject(), emailVerified, currentRoles);
+        ProfileResponse updatedUser = buildProfile(jwt, outcome.roles());
+        return new TutorRoleResponse(updatedUser, outcome.tokenRefreshRequired(), outcome.message());
+    }
+
+    private ProfileResponse buildProfile(Jwt jwt, List<String> roles) {
         String fullName = text(jwt, "name");
-        if (fullName == null) fullName = text(jwt, "preferred_username");
-        var stored=profiles.findByKeycloakId(jwt.getSubject());
-        return new ProfileResponse(jwt.getSubject(), stored.map(com.mentor.users.domain.StudentProfile::email).orElse(text(jwt,"email")),
-                stored.map(com.mentor.users.domain.StudentProfile::fullName).orElse(fullName),
-                stored.map(com.mentor.users.domain.StudentProfile::career).orElse(text(jwt,"career")),
-                Boolean.TRUE.equals(jwt.getClaims().get("email_verified")), roles);
+        if (fullName == null) {
+            fullName = text(jwt, "preferred_username");
+        }
+        var stored = profiles.findByKeycloakId(jwt.getSubject());
+        return new ProfileResponse(
+                jwt.getSubject(),
+                stored.map(StudentProfile::email).orElse(text(jwt, "email")),
+                stored.map(StudentProfile::fullName).orElse(fullName),
+                stored.map(StudentProfile::career).orElse(text(jwt, "career")),
+                Boolean.TRUE.equals(jwt.getClaims().get("email_verified")),
+                roles
+        );
+    }
+
+    private static List<String> extractRoles(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(role -> List.of("ROLE_STUDENT", "ROLE_TUTOR", "ROLE_ADMIN").contains(role))
+                .map(role -> role.substring(5))
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     private static String text(Jwt jwt, String claim) {
@@ -37,6 +77,18 @@ public class UserProfileController {
         return value instanceof String text && !text.isBlank() ? text : null;
     }
 
-    public record ProfileResponse(String id, String email, String fullName, String career,
-                                  boolean emailVerified, List<String> roles) { }
+    public record ProfileResponse(
+            String id,
+            String email,
+            String fullName,
+            String career,
+            boolean emailVerified,
+            List<String> roles
+    ) { }
+
+    public record TutorRoleResponse(
+            ProfileResponse user,
+            boolean tokenRefreshRequired,
+            String message
+    ) { }
 }
