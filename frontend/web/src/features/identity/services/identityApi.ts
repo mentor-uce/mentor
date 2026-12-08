@@ -88,15 +88,10 @@ export interface UpdateUserProfileRequest {
   career: string;
 }
 
-/**
- * Response of `POST /users/me/tutor-role` (API Contracts v2.1 `TutorRoleResponseDto`).
- * `roles` keeps `STUDENT` and adds `TUTOR`; when `tokenRefreshRequired` is true the
- * Keycloak token must be refreshed before the new permission is used.
- */
 export interface ActivateTutorRoleResponse {
-  userId: string;
-  roles: UserRole[];
+  user: UserProfileResponse;
   tokenRefreshRequired: boolean;
+  message: string;
 }
 
 /**
@@ -156,21 +151,20 @@ export async function updateCurrentUserProfile(
 }
 
 /**
- * Activates the dual-role `TUTOR` capability (`POST /users/me/tutor-role`, empty body)
- * while preserving the `STUDENT` role. The operation is idempotent on the backend.
- * When the backend answers `tokenRefreshRequired: true`, forces an immediate in-memory
- * Keycloak token refresh (`updateToken(-1)`) so subsequent API calls carry the new roles.
+ * Activates the dual-role `TUTOR` capability (`POST /users/me/tutor-role`) while
+ * preserving the `STUDENT` role. Forces an immediate in-memory Keycloak token
+ * refresh (`updateToken(-1)`) only when the backend reports `tokenRefreshRequired`,
+ * so subsequent API calls carry the updated JWT roles.
  */
 export async function activateTutorRole(): Promise<ActivateTutorRoleResponse> {
   const response = await apiClient.post<{
-    userId: string;
-    roles?: string[];
-    tokenRefreshRequired?: boolean;
+    user: UserProfileResponseDto;
+    tokenRefreshRequired: boolean;
+    message: string;
   }>('/users/me/tutor-role');
   const data = response.data;
-  const tokenRefreshRequired = Boolean(data.tokenRefreshRequired);
 
-  if (tokenRefreshRequired && keycloakClient.authenticated) {
+  if (data.tokenRefreshRequired && keycloakClient.authenticated) {
     try {
       await keycloakClient.updateToken(-1);
       syncTokensFromKeycloak();
@@ -181,8 +175,7 @@ export async function activateTutorRole(): Promise<ActivateTutorRoleResponse> {
   }
 
   return {
-    userId: data.userId,
-    roles: normalizeUserRoles(data.roles),
-    tokenRefreshRequired,
+    ...data,
+    user: mapUserProfileDto(data.user),
   };
 }
