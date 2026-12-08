@@ -71,6 +71,8 @@ export function useActivateTutorRoleMutation() {
         roles: result.user.roles,
         emailVerified: result.user.emailVerified,
       });
+      // The contract asks the client to reload the profile after refreshing the token.
+      void queryClient.invalidateQueries({ queryKey: identityQueryKeys.me() });
     },
   });
 }
