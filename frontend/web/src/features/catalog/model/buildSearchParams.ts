@@ -32,3 +32,21 @@ export function formatNextSlot(iso: string | null, now: Date = new Date()): stri
   const day = dayDiff === 0 ? 'Hoy' : dayDiff === 1 ? 'Mañana' : WEEKDAYS[slot.getDay()];
   return `${day} · ${time}`;
 }
+
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** Day label of a slot in the user's time zone: "Hoy", "Mañana" or "Jue 10/12". */
+export function formatSlotDay(iso: string, now: Date = new Date()): string {
+  const slot = new Date(iso);
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dayDiff = Math.round((startOfDay(slot) - startOfDay(now)) / 86_400_000);
+  if (dayDiff === 0) return 'Hoy';
+  if (dayDiff === 1) return 'Mañana';
+  const date = `${String(slot.getDate()).padStart(2, '0')}/${String(slot.getMonth() + 1).padStart(2, '0')}`;
+  return `${WEEKDAYS[slot.getDay()]} ${date}`;
+}
+
+/** Time range of a slot in the user's time zone: "16:00 – 17:00". */
+export function formatSlotRange(startsAtIso: string, endsAtIso: string): string {
+  return `${hhmm(new Date(startsAtIso))} – ${hhmm(new Date(endsAtIso))}`;
+}
