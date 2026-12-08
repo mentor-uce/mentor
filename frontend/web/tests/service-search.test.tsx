@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ServicesMockAdapter } from '@/adapters/servicesMockAdapter';
-import { buildSearchParams, formatNextSlot, formatPriceCents, periodToUtcRange } from '@/features/catalog/model/buildSearchParams';
+import { buildSearchParams, formatNextSlot, formatPriceCents } from '@/features/catalog/model/buildSearchParams';
 import { MOCK_SERVICES, paginateMock } from '@/features/catalog/model/serviceMocks';
 import { ServiceSearchPage } from '@/pages/catalog/ServiceSearchPage';
 import type { ServicesPort } from '@/ports';
@@ -22,23 +22,13 @@ function renderPage(port: ServicesPort) {
 }
 
 it('maps UI filters to the GET /services contract parameters', () => {
-  const p = buildSearchParams({ q: ' calculus ', modality: 'VIRTUAL', price: 'UP_TO_4', minRating: 4.5, sort: 'ratingAverage,desc' });
-  expect(p.get('q')).toBe('calculus');
-  expect(p.get('modality')).toBe('VIRTUAL');
-  expect(p.get('maxPriceCents')).toBe('400');
-  expect(p.get('minRating')).toBe('4.5');
+  const p = buildSearchParams({ subject: ' calculus ', modality: 'IN_PERSON', sort: 'title,asc' });
+  expect(p.get('subject')).toBe('calculus');
+  expect(p.get('modality')).toBe('IN_PERSON');
+  expect(p.get('sort')).toBe('title,asc');
   expect(p.get('page')).toBe('0');
   expect(p.get('size')).toBe('20');
-  expect(buildSearchParams({ price: 'FREE' }).get('maxPriceCents')).toBe('0');
-  expect(buildSearchParams({ price: 'UP_TO_8' }).get('maxPriceCents')).toBe('800');
-  expect(buildSearchParams({}).has('availableFrom')).toBe(false);
-});
-
-it('converts a day period to a UTC range using the user offset (Ecuador UTC-5)', () => {
-  expect(periodToUtcRange('AFTERNOON', new Date('2026-12-08T00:00:00Z'), -300)).toEqual({
-    availableFrom: '2026-12-08T17:00:00Z',
-    availableTo: '2026-12-08T23:00:00Z',
-  });
+  expect(Array.from(buildSearchParams({}).keys())).toEqual(['page', 'size']);
 });
 
 it('formats prices from backend cents and the next free slot', () => {
@@ -57,40 +47,39 @@ it('formats prices from backend cents and the next free slot', () => {
 
 it('shows the six Figma results with hourly price, free label and both actions', async () => {
   renderPage(new ServicesMockAdapter());
-  expect(await screen.findByText('Mostrando 6 tutorías con espacios libres')).toBeInTheDocument();
+  expect(await screen.findByText('Mostrando 6 tutorías')).toBeInTheDocument();
   expect(screen.getByText('Calculus I · Derivatives')).toBeInTheDocument();
   expect(screen.getAllByText('$4,00 / hora')).toHaveLength(2);
-  expect(screen.getAllByText('Gratis')).toHaveLength(2); // price chip + free card
-  expect(screen.getByText('4,9 · 32 reseñas')).toBeInTheDocument();
+  expect(screen.getAllByText('Gratis')).toHaveLength(1);
+  expect(screen.getByText('Ana Morales')).toBeInTheDocument();
+  expect(screen.queryByText(/reseña/)).not.toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: 'Solicitar tutoría' })).toHaveLength(6);
   expect(screen.getAllByRole('button', { name: 'Ver perfil' })).toHaveLength(6);
 });
 
 it('applies filters only after "Aplicar filtros" and clears them with "Limpiar"', async () => {
   renderPage(new ServicesMockAdapter());
-  await screen.findByText('Mostrando 6 tutorías con espacios libres');
+  await screen.findByText('Mostrando 6 tutorías');
   fireEvent.click(screen.getByRole('button', { name: 'Presencial' }));
-  expect(screen.getByText('Mostrando 6 tutorías con espacios libres')).toBeInTheDocument();
+  expect(screen.getByText('Mostrando 6 tutorías')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
-  expect(await screen.findByText('Mostrando 2 tutorías con espacios libres')).toBeInTheDocument();
+  expect(await screen.findByText('Mostrando 2 tutorías')).toBeInTheDocument();
   expect(screen.getByText('Linear algebra')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }));
-  expect(await screen.findByText('Mostrando 6 tutorías con espacios libres')).toBeInTheDocument();
+  expect(await screen.findByText('Mostrando 6 tutorías')).toBeInTheDocument();
 });
 
-it('filters by hourly price cap and minimum rating together', async () => {
+it('filters by subject text from the search box', async () => {
   renderPage(new ServicesMockAdapter());
-  await screen.findByText('Mostrando 6 tutorías con espacios libres');
-  fireEvent.click(screen.getByRole('button', { name: 'Hasta $4' }));
-  fireEvent.click(screen.getByRole('button', { name: '4,5 o más' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
-  expect(await screen.findByText('Mostrando 5 tutorías con espacios libres')).toBeInTheDocument();
-  expect(screen.queryByText('Calculus II · Integrals')).not.toBeInTheDocument();
+  await screen.findByText('Mostrando 6 tutorías');
+  fireEvent.change(screen.getByLabelText('Buscar tutorías'), { target: { value: 'calc' } });
+  expect(await screen.findByText('Mostrando 2 tutorías')).toBeInTheDocument();
+  expect(screen.queryByText('Linear algebra')).not.toBeInTheDocument();
 });
 
 it('shows the empty state for a search without results', async () => {
   renderPage(new ServicesMockAdapter());
-  await screen.findByText('Mostrando 6 tutorías con espacios libres');
+  await screen.findByText('Mostrando 6 tutorías');
   fireEvent.change(screen.getByLabelText('Buscar tutorías'), { target: { value: 'zzz-no-match' } });
   expect(await screen.findByText('No encontramos tutorías')).toBeInTheDocument();
 });
