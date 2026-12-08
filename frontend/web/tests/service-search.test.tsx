@@ -58,10 +58,10 @@ it('formats prices from backend cents and the next free slot', () => {
 it('shows the six Figma results with hourly price, free label and both actions', async () => {
   renderPage(new ServicesMockAdapter());
   expect(await screen.findByText('Mostrando 6 tutorías con espacios libres')).toBeInTheDocument();
-  expect(screen.getByText('Cálculo I · Derivadas')).toBeInTheDocument();
+  expect(screen.getByText('Calculus I · Derivatives')).toBeInTheDocument();
   expect(screen.getAllByText('$4,00 / hora')).toHaveLength(2);
   expect(screen.getAllByText('Gratis')).toHaveLength(2); // price chip + free card
-  expect(screen.getByText('4,9 · 32 tutorías')).toBeInTheDocument();
+  expect(screen.getByText('4,9 · 32 reseñas')).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: 'Solicitar tutoría' })).toHaveLength(6);
   expect(screen.getAllByRole('button', { name: 'Ver perfil' })).toHaveLength(6);
 });
@@ -73,7 +73,7 @@ it('applies filters only after "Aplicar filtros" and clears them with "Limpiar"'
   expect(screen.getByText('Mostrando 6 tutorías con espacios libres')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
   expect(await screen.findByText('Mostrando 2 tutorías con espacios libres')).toBeInTheDocument();
-  expect(screen.getByText('Álgebra lineal')).toBeInTheDocument();
+  expect(screen.getByText('Linear algebra')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }));
   expect(await screen.findByText('Mostrando 6 tutorías con espacios libres')).toBeInTheDocument();
 });
@@ -85,7 +85,7 @@ it('filters by hourly price cap and minimum rating together', async () => {
   fireEvent.click(screen.getByRole('button', { name: '4,5 o más' }));
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
   expect(await screen.findByText('Mostrando 5 tutorías con espacios libres')).toBeInTheDocument();
-  expect(screen.queryByText('Cálculo II · Integrales')).not.toBeInTheDocument();
+  expect(screen.queryByText('Calculus II · Integrals')).not.toBeInTheDocument();
 });
 
 it('shows the empty state for a search without results', async () => {
