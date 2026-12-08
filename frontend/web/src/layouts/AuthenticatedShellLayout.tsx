@@ -44,7 +44,7 @@ export const AuthenticatedShellLayout: React.FC = () => {
       },
       {
         id: 'search',
-        label: 'Buscar tutorías',
+        label: 'Search tutoring',
         href: '/search',
         icon: (
           <Icon size={18}>
