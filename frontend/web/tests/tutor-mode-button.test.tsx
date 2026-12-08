@@ -35,7 +35,7 @@ const STUDENT = {
   id: 'uce-1',
   email: 'ana@uce.edu.ec',
   fullName: 'Ana Torres',
-  career: 'Computación',
+  career: 'Computing',
   createdAt: '2026-01-01T00:00:00Z',
 };
 
@@ -112,11 +112,11 @@ describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => 
 
     expect(
       await screen.findByText(
-        'Verifica tu correo institucional @uce.edu.ec para activar el Modo Tutor.',
+        'Verify your institutional @uce.edu.ec email to activate Tutor Mode.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Activar Modo Tutor' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Ir a verificar mi correo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Activate Tutor Mode' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Go to verify my email' })).toBeInTheDocument();
     expect(tutorCalls()).toHaveLength(0);
   });
 
@@ -124,17 +124,17 @@ describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => 
     signIn(true, ['STUDENT', 'TUTOR']);
     renderProfile();
 
-    expect(await screen.findByText('Rol de Tutor habilitado')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Activar Modo Tutor' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Tutor role enabled')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Activate Tutor Mode' })).not.toBeInTheDocument();
   });
 
   it('asks for confirmation and sends nothing when the user cancels', async () => {
     signIn(true, ['STUDENT']);
     renderProfile();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Activar Modo Tutor' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Activate Tutor Mode' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(tutorCalls()).toHaveLength(0);
@@ -144,16 +144,16 @@ describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => 
     signIn(true, ['STUDENT']);
     renderProfile();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Activar Modo Tutor' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y activar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Activate Tutor Mode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and activate' }));
 
-    expect(await screen.findByText('¡Modo Tutor activado!')).toBeInTheDocument();
+    expect(await screen.findByText('Tutor Mode activated!')).toBeInTheDocument();
     expect(tutorCalls()).toHaveLength(1);
     expect(tutorCalls()[0].method).toBe('post');
     expect(keycloakClient.updateToken).toHaveBeenCalledWith(-1);
     expect(useAuthStore.getState().roles).toEqual(['STUDENT', 'TUTOR']);
-    expect(await screen.findByText('Rol de Tutor habilitado')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Activar Modo Tutor' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Tutor role enabled')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Activate Tutor Mode' })).not.toBeInTheDocument();
   });
 
   it('does not refresh the token when the backend does not ask for it', async () => {
@@ -162,10 +162,10 @@ describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => 
     signIn(true, ['STUDENT']);
     renderProfile();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Activar Modo Tutor' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y activar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Activate Tutor Mode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and activate' }));
 
-    expect(await screen.findByText('¡Modo Tutor activado!')).toBeInTheDocument();
+    expect(await screen.findByText('Tutor Mode activated!')).toBeInTheDocument();
     expect(keycloakClient.updateToken).not.toHaveBeenCalledWith(-1);
     expect(useAuthStore.getState().roles).toEqual(['STUDENT', 'TUTOR']);
   });
@@ -183,14 +183,14 @@ describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => 
     signIn(true, ['STUDENT']);
     renderProfile();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Activar Modo Tutor' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y activar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Activate Tutor Mode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and activate' }));
 
-    expect(await screen.findByText('Error al activar Modo Tutor')).toBeInTheDocument();
+    expect(await screen.findByText('Error activating Tutor Mode')).toBeInTheDocument();
     await waitFor(() =>
       expect(
         screen.getAllByText(
-          'Verifica tu correo institucional @uce.edu.ec para activar el Modo Tutor.',
+          'Verify your institutional @uce.edu.ec email to activate Tutor Mode.',
         ).length,
       ).toBeGreaterThan(0),
     );
