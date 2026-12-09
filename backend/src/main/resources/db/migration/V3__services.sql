@@ -20,7 +20,7 @@ CREATE TABLE mentor_services (
         OR (modality = 'IN_PERSON' AND meeting_point IS NOT NULL AND btrim(meeting_point) <> '')
     ),
     CONSTRAINT mentor_services_hourly_price_check CHECK (hourly_price_cents >= 0),
-    CONSTRAINT mentor_services_duration_check CHECK (duration_minutes > 0 AND duration_minutes <= 480)
+    CONSTRAINT mentor_services_duration_check CHECK (duration_minutes >= 15 AND duration_minutes <= 180)
 );
 
 CREATE INDEX idx_mentor_services_tutor_keycloak_id
