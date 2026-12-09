@@ -4,6 +4,7 @@ import { useAuth } from '@/features/identity';
 import {
   AlertBanner,
   Badge,
+  BottomNavigation,
   Button,
   Icon,
   SidebarNavigation,
@@ -19,6 +20,25 @@ export const AuthenticatedShellContext = createContext(false);
 
 export function useIsInsideAuthenticatedShell(): boolean {
   return useContext(AuthenticatedShellContext);
+}
+
+/** Sidebar / bottom bar item highlighted for each route prefix (first match wins). */
+const ROUTE_ITEMS: ReadonlyArray<readonly [prefix: string, itemId: string]> = [
+  ['/profile', 'profile'],
+  ['/search', 'search'],
+  ['/tutor', 'tutor'],
+  ['/admin', 'admin'],
+];
+
+const PAGE_TITLES: Record<string, string> = {
+  profile: 'Mi perfil',
+  search: 'Buscar tutorías',
+  tutor: 'Panel de Tutor',
+  admin: 'Panel Administrativo',
+};
+
+function activeItemFor(pathname: string): string {
+  return ROUTE_ITEMS.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? 'dashboard';
 }
 
 /**
@@ -42,6 +62,7 @@ export const AuthenticatedShellLayout: React.FC = () => {
       {
         id: 'dashboard',
         label: 'Inicio',
+        shortLabel: 'Inicio',
         href: '/dashboard',
         icon: (
           <Icon size={18}>
@@ -53,6 +74,7 @@ export const AuthenticatedShellLayout: React.FC = () => {
       {
         id: 'search',
         label: 'Buscar tutorías',
+        shortLabel: 'Buscar',
         href: '/search',
         icon: (
           <Icon size={18}>
@@ -64,6 +86,7 @@ export const AuthenticatedShellLayout: React.FC = () => {
       {
         id: 'profile',
         label: 'Mi perfil',
+        shortLabel: 'Perfil',
         href: '/profile',
         icon: (
           <Icon size={18}>
@@ -78,6 +101,7 @@ export const AuthenticatedShellLayout: React.FC = () => {
       items.push({
         id: 'tutor',
         label: 'Panel de Tutor',
+        shortLabel: 'Tutor',
         href: '/tutor',
         icon: (
           <Icon size={18}>
@@ -92,6 +116,7 @@ export const AuthenticatedShellLayout: React.FC = () => {
       items.push({
         id: 'admin',
         label: 'Administración',
+        shortLabel: 'Admin',
         href: '/admin',
         icon: (
           <Icon size={18}>
@@ -104,22 +129,8 @@ export const AuthenticatedShellLayout: React.FC = () => {
     return items;
   }, [isTutor, isAdmin]);
 
-  const activeItemId = location.pathname.startsWith('/profile')
-    ? 'profile'
-    : location.pathname.startsWith('/tutor')
-      ? 'tutor'
-      : location.pathname.startsWith('/admin')
-        ? 'admin'
-        : 'dashboard';
-
-  const pageTitle =
-    activeItemId === 'profile'
-      ? 'Mi perfil'
-      : activeItemId === 'tutor'
-        ? 'Panel de Tutor'
-        : activeItemId === 'admin'
-          ? 'Panel Administrativo'
-          : 'Panel principal';
+  const activeItemId = activeItemFor(location.pathname);
+  const pageTitle = PAGE_TITLES[activeItemId] ?? 'Panel principal';
 
   const handleLogout = () => {
     void logout();
@@ -144,14 +155,15 @@ export const AuthenticatedShellLayout: React.FC = () => {
           <TopNavbar
             title={pageTitle}
             actions={
-              <Badge variant="confirmed" showDot>
+              <Badge variant="confirmed" showDot className="hidden tablet:inline-flex">
                 {user?.email ?? '@uce.edu.ec'}
               </Badge>
             }
             onLogout={handleLogout}
           />
 
-          <main className="flex-1 p-4 mobile-lg:p-6 tablet:p-8">
+          {/* Bottom padding keeps the last content row clear of the mobile bottom bar (MEN-116). */}
+          <main className="flex-1 p-4 pb-20 mobile-lg:p-6 mobile-lg:pb-24 tablet:p-8">
             {logoutErrorMessage && (
               <div className="mb-4">
                 <AlertBanner
@@ -169,6 +181,12 @@ export const AuthenticatedShellLayout: React.FC = () => {
             <Outlet />
           </main>
         </div>
+
+        <BottomNavigation
+          items={navItems}
+          activeItemId={activeItemId}
+          onNavigate={(item) => navigate(item.href)}
+        />
       </div>
     </AuthenticatedShellContext.Provider>
   );
