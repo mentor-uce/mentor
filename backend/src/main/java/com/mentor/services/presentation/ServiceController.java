@@ -52,7 +52,7 @@ public class ServiceController {
     @SecurityRequirement(name = "bearerAuth")
     @Operation(
             summary = "Create a tutoring service",
-            description = "Creates a new service for the authenticated TUTOR. Validates modality, duration (15-180 min), and public pricing rules."
+            description = "Creates a new service for the authenticated TUTOR. Validates modality, duration (15-180 min), and pricing rules."
     )
     @ApiResponses({
             @ApiResponse(
@@ -66,16 +66,21 @@ public class ServiceController {
                                     value = """
                                             {
                                               "id": "550e8400-e29b-41d4-a716-446655440000",
-                                              "tutorKeycloakId": "user-tutor-1",
+                                              "tutor": {
+                                                "id": "user-tutor-1",
+                                                "fullName": "Tutor Ejemplo"
+                                              },
                                               "title": "Cálculo Diferencial - Derivadas y Límites",
                                               "subject": "Cálculo",
                                               "description": "Sesión práctica de resolución de ejercicios y preparación de exámenes.",
                                               "modality": "VIRTUAL",
                                               "meetingPoint": null,
+                                              "currency": "USD",
                                               "hourlyPriceCents": 0,
                                               "sessionPriceCents": 0,
                                               "durationMinutes": 60,
-                                              "active": true,
+                                              "nextAvailableSlotAt": null,
+                                              "freeSlotCount": 0,
                                               "createdAt": "2026-12-08T18:00:00Z",
                                               "updatedAt": "2026-12-08T18:00:00Z"
                                             }
@@ -151,7 +156,8 @@ public class ServiceController {
             @ApiResponse(responseCode = "200", description = "Service updated"),
             @ApiResponse(responseCode = "400", description = "Invalid price, modality, or request fields"),
             @ApiResponse(responseCode = "403", description = "Only the service owner can update this service"),
-            @ApiResponse(responseCode = "404", description = "Service not found")
+            @ApiResponse(responseCode = "404", description = "Service not found"),
+            @ApiResponse(responseCode = "409", description = "Service already has scheduled slots (SERVICE_HAS_SCHEDULES)")
     })
     public ServiceResponse update(
             @PathVariable UUID id,
@@ -170,8 +176,7 @@ public class ServiceController {
                                               "modality": "VIRTUAL",
                                               "meetingPoint": null,
                                               "hourlyPriceCents": 0,
-                                              "durationMinutes": 45,
-                                              "active": true
+                                              "durationMinutes": 45
                                             }
                                             """
                             )
@@ -188,8 +193,7 @@ public class ServiceController {
                 request.modality(),
                 request.meetingPoint(),
                 request.hourlyPriceCents(),
-                request.durationMinutes(),
-                request.active()
+                request.durationMinutes()
         );
     }
 
@@ -248,7 +252,6 @@ public class ServiceController {
             @Schema(example = "VIRTUAL") ServiceModality modality,
             @Schema(example = "null", nullable = true) String meetingPoint,
             @Schema(example = "0") int hourlyPriceCents,
-            @Schema(example = "45") int durationMinutes,
-            @Schema(example = "true", nullable = true) Boolean active
+            @Schema(example = "45") int durationMinutes
     ) { }
 }

@@ -68,6 +68,10 @@ public class PostgresServiceRepository implements ServiceRepository {
                     updated_at = EXCLUDED.updated_at
                 """;
 
+        String normalizedMeetingPoint = service.modality() == ServiceModality.VIRTUAL
+                ? null
+                : service.meetingPoint();
+
         jdbcClient.sql(sql)
                 .param("id", service.id())
                 .param("tutorKeycloakId", service.tutorKeycloakId())
@@ -75,7 +79,7 @@ public class PostgresServiceRepository implements ServiceRepository {
                 .param("subject", service.subject())
                 .param("description", service.description())
                 .param("modality", service.modality().name())
-                .param("meetingPoint", service.meetingPoint())
+                .param("meetingPoint", normalizedMeetingPoint)
                 .param("hourlyPriceCents", service.hourlyPriceCents())
                 .param("durationMinutes", service.durationMinutes())
                 .param("active", service.active())
@@ -127,6 +131,63 @@ public class PostgresServiceRepository implements ServiceRepository {
                 """)
                 .query(ROW_MAPPER)
                 .list();
+    }
+
+    public String findTutorFullName(String tutorKeycloakId) {
+        return jdbcClient.sql("""
+                SELECT full_name
+                FROM registered_user_profiles
+                WHERE keycloak_id = :tutorKeycloakId
+                """)
+                .param("tutorKeycloakId", tutorKeycloakId)
+                .query(String.class)
+                .optional()
+                .filter(name -> !name.isBlank())
+                .orElse(tutorKeycloakId);
+    }
+
+    public boolean hasSchedulesForService(UUID serviceId) {
+        Integer count = jdbcClient.sql("""
+                SELECT COUNT(*)
+                FROM tutor_schedules
+                WHERE service_id = :serviceId
+                """)
+                .param("serviceId", serviceId)
+                .query(Integer.class)
+                .optional()
+                .orElse(0);
+        return count > 0;
+    }
+
+    public int countFreeSlotsForService(UUID serviceId, Instant now) {
+        Integer count = jdbcClient.sql("""
+                SELECT COUNT(*)
+                FROM tutor_schedules
+                WHERE service_id = :serviceId
+                  AND active = TRUE
+                  AND start_at >= :now
+                """)
+                .param("serviceId", serviceId)
+                .param("now", Timestamp.from(now))
+                .query(Integer.class)
+                .optional()
+                .orElse(0);
+        return count;
+    }
+
+    public Optional<Instant> findNextAvailableSlotAt(UUID serviceId, Instant now) {
+        return jdbcClient.sql("""
+                SELECT MIN(start_at)
+                FROM tutor_schedules
+                WHERE service_id = :serviceId
+                  AND active = TRUE
+                  AND start_at >= :now
+                """)
+                .param("serviceId", serviceId)
+                .param("now", Timestamp.from(now))
+                .query(Timestamp.class)
+                .optional()
+                .map(Timestamp::toInstant);
     }
 
     private static TutorService mapRow(ResultSet rs, int rowNum) throws SQLException {
