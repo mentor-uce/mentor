@@ -76,8 +76,8 @@ class ServiceEndpointsTests {
         ServiceResponse res = createUseCase.execute(
                 "tutor-1",
                 List.of("TUTOR"),
-                "Álgebra Lineal",
-                "Matemática",
+                "Álgebra Lineal - descripcion detallada para pruebas.",
+                "Matemática - descripcion detallada para pruebas.",
                 "Sesión de práctica — sesión de práctica detallada para estudiantes.",
                 ServiceModality.VIRTUAL,
                 "Ignorado en virtual",
@@ -99,9 +99,9 @@ class ServiceEndpointsTests {
         UUID serviceId = UUID.randomUUID();
         TutorService existing = TutorService.create(
                 "tutor-1",
-                "Física",
+                "Física - descripcion detallada para pruebas.",
                 "Ciencias",
-                "Repaso",
+                "Repaso de contenidos y resolucion de ejercicios para el examen.",
                 ServiceModality.VIRTUAL,
                 null,
                 1200,
@@ -122,9 +122,9 @@ class ServiceEndpointsTests {
                 () -> updateUseCase.execute(
                         serviceId,
                         "tutor-1",
-                        "Física 2",
+                        "Física 2 - descripcion detallada para pruebas.",
                         "Ciencias",
-                        "Repaso actualizado",
+                        "Repaso actualizado - descripcion detallada para pruebas.",
                         ServiceModality.VIRTUAL,
                         null,
                         1200,
