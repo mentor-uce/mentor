@@ -83,7 +83,7 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
             className="tablet:hidden"
             onClick={() => setFiltersOpen((v) => !v)}
           >
-            {activeCount}
+            Filtros{activeCount > 0 ? ` (${activeCount})` : ''}
           </Button>
         </div>
       </header>
@@ -158,7 +158,8 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
 
           {data && data.content.length > 0 && (
             <>
-              <ul className="grid gap-4 tablet:grid-cols-2">
+              {/* One column until the 1280px window: at the .exe minimum width (960px) two cards are too narrow (MEN-116). */}
+              <ul className="grid gap-4 desktop:grid-cols-2">
                 {data.content.map((s) => (
                   <li key={s.id}>
                     <ServiceCard
