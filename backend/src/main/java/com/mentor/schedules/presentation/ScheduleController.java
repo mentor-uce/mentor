@@ -63,10 +63,10 @@ public class ScheduleController {
                                             {
                                               "id": "660e8400-e29b-41d4-a716-446655440000",
                                               "tutorKeycloakId": "user-tutor-1",
-                                              "serviceId": null,
-                                              "startAt": "2026-12-10T15:00:00Z",
-                                              "endAt": "2026-12-10T16:00:00Z",
-                                              "active": true,
+                                              "serviceId": "550e8400-e29b-41d4-a716-446655440000",
+                                              "startsAt": "2026-12-10T15:00:00Z",
+                                              "endsAt": "2026-12-10T16:00:00Z",
+                                              "status": "AVAILABLE",
                                               "createdAt": "2026-12-09T05:00:00Z",
                                               "updatedAt": "2026-12-09T05:00:00Z"
                                             }
@@ -74,9 +74,9 @@ public class ScheduleController {
                             )
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Invalid duration (must be 15-180 min), time order, or past startAt"),
+            @ApiResponse(responseCode = "400", description = "Invalid duration (INVALID_SLOT_DURATION), time order, or past startsAt (SLOT_IN_PAST)"),
             @ApiResponse(responseCode = "403", description = "Only TUTOR users can create schedules"),
-            @ApiResponse(responseCode = "409", description = "Schedule slot overlaps with an existing slot")
+            @ApiResponse(responseCode = "409", description = "Schedule slot overlaps with an existing slot (SCHEDULE_OVERLAP)")
     })
     public ResponseEntity<ScheduleResponse> create(
             @AuthenticationPrincipal Jwt jwt,
@@ -89,9 +89,9 @@ public class ScheduleController {
                                     name = "CreateUtcSlotExample",
                                     value = """
                                             {
-                                              "serviceId": null,
-                                              "startAt": "2026-12-10T15:00:00Z",
-                                              "endAt": "2026-12-10T16:00:00Z"
+                                              "serviceId": "550e8400-e29b-41d4-a716-446655440000",
+                                              "startsAt": "2026-12-10T15:00:00Z",
+                                              "endsAt": "2026-12-10T16:00:00Z"
                                             }
                                             """
                             )
@@ -103,8 +103,8 @@ public class ScheduleController {
                 jwt.getSubject(),
                 extractRoles(authentication),
                 request.serviceId(),
-                request.startAt(),
-                request.endAt()
+                request.startsAt(),
+                request.endsAt()
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
@@ -151,8 +151,8 @@ public class ScheduleController {
 
     @Schema(description = "Payload to create a UTC availability schedule slot")
     public record CreateScheduleRequest(
-            @Schema(example = "null", nullable = true) UUID serviceId,
-            @Schema(example = "2026-12-10T15:00:00Z") Instant startAt,
-            @Schema(example = "2026-12-10T16:00:00Z") Instant endAt
+            @Schema(example = "550e8400-e29b-41d4-a716-446655440000", nullable = true) UUID serviceId,
+            @Schema(example = "2026-12-10T15:00:00Z") Instant startsAt,
+            @Schema(example = "2026-12-10T16:00:00Z") Instant endsAt
     ) { }
 }

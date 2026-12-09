@@ -58,28 +58,29 @@ class ScheduleEndpointsTests {
     }
 
     @Test
-    void createsSlotConvertingOffsetTimeToUtc() {
-        Instant startUtc = OffsetDateTime.parse("2026-12-10T09:00:00-05:00").toInstant(); // 14:00:00Z
-        Instant endUtc = OffsetDateTime.parse("2026-12-10T10:30:00-05:00").toInstant();   // 15:30:00Z
-        when(repository.findActiveByTutorAndRange("tutor-1", startUtc, endUtc)).thenReturn(List.of());
+    void createsSlotConvertingOffsetTimeToUtcWithAvailableStatus() {
+        Instant startsUtc = OffsetDateTime.parse("2026-12-10T09:00:00-05:00").toInstant(); // 14:00:00Z
+        Instant endsUtc = OffsetDateTime.parse("2026-12-10T10:30:00-05:00").toInstant();   // 15:30:00Z
+        when(repository.findActiveByTutorAndRange("tutor-1", startsUtc, endsUtc)).thenReturn(List.of());
 
         ScheduleResponse response = createUseCase.execute(
                 "tutor-1",
                 List.of("TUTOR"),
                 null,
-                startUtc,
-                endUtc
+                startsUtc,
+                endsUtc
         );
 
-        assertEquals(Instant.parse("2026-12-10T14:00:00Z"), response.startAt());
-        assertEquals(Instant.parse("2026-12-10T15:30:00Z"), response.endAt());
+        assertEquals(Instant.parse("2026-12-10T14:00:00Z"), response.startsAt());
+        assertEquals(Instant.parse("2026-12-10T15:30:00Z"), response.endsAt());
+        assertEquals("AVAILABLE", response.status());
         verify(repository).save(any(ScheduleSlot.class));
     }
 
     @Test
     void rejectsOverlappingSlotWithConflict() {
-        Instant start = Instant.parse("2026-12-10T14:00:00Z");
-        Instant end = Instant.parse("2026-12-10T15:00:00Z");
+        Instant starts = Instant.parse("2026-12-10T14:00:00Z");
+        Instant ends = Instant.parse("2026-12-10T15:00:00Z");
 
         ScheduleSlot existing = new ScheduleSlot(
                 UUID.randomUUID(),
@@ -91,18 +92,19 @@ class ScheduleEndpointsTests {
                 Instant.parse("2026-12-10T10:00:00Z"),
                 Instant.parse("2026-12-10T10:00:00Z")
         );
-        when(repository.findActiveByTutorAndRange("tutor-1", start, end)).thenReturn(List.of(existing));
+        when(repository.findActiveByTutorAndRange("tutor-1", starts, ends)).thenReturn(List.of(existing));
 
         ErrorResponseException ex = assertThrows(
                 ErrorResponseException.class,
-                () -> createUseCase.execute("tutor-1", List.of("TUTOR"), null, start, end)
+                () -> createUseCase.execute("tutor-1", List.of("TUTOR"), null, starts, ends)
         );
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertEquals("SCHEDULE_OVERLAP", ex.getBody().getProperties().get("code"));
     }
 
     @Test
-    void rejectsPastOrInvalidDurationSlot() {
-        assertThrows(
+    void rejectsPastAndInvalidDurationWithContractErrorCodes() {
+        ErrorResponseException pastEx = assertThrows(
                 ErrorResponseException.class,
                 () -> createUseCase.execute(
                         "tutor-1",
@@ -112,7 +114,10 @@ class ScheduleEndpointsTests {
                         Instant.parse("2026-12-10T10:00:00Z")
                 )
         );
-        assertThrows(
+        assertEquals(HttpStatus.BAD_REQUEST, pastEx.getStatusCode());
+        assertEquals("SLOT_IN_PAST", pastEx.getBody().getProperties().get("code"));
+
+        ErrorResponseException durationEx = assertThrows(
                 ErrorResponseException.class,
                 () -> createUseCase.execute(
                         "tutor-1",
@@ -122,6 +127,8 @@ class ScheduleEndpointsTests {
                         Instant.parse("2026-12-10T12:10:00Z")
                 )
         );
+        assertEquals(HttpStatus.BAD_REQUEST, durationEx.getStatusCode());
+        assertEquals("INVALID_SLOT_DURATION", durationEx.getBody().getProperties().get("code"));
     }
 
     @Test

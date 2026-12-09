@@ -8,9 +8,9 @@ public record ScheduleResponse(
         UUID id,
         String tutorKeycloakId,
         UUID serviceId,
-        Instant startAt,
-        Instant endAt,
-        boolean active,
+        Instant startsAt,
+        Instant endsAt,
+        String status,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -21,7 +21,7 @@ public record ScheduleResponse(
                 slot.serviceId(),
                 slot.startAt(),
                 slot.endAt(),
-                slot.active(),
+                slot.active() ? "AVAILABLE" : "RESERVED",
                 slot.createdAt(),
                 slot.updatedAt()
         );

@@ -2,8 +2,10 @@ package com.mentor.schedules.application;
 
 import com.mentor.schedules.domain.ScheduleSlot;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -25,8 +27,8 @@ public class CreateScheduleUseCase {
             String actorKeycloakId,
             List<String> roles,
             UUID serviceId,
-            Instant startAt,
-            Instant endAt
+            Instant startsAt,
+            Instant endsAt
     ) {
         if (!roles.contains("TUTOR")) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(
@@ -38,16 +40,41 @@ public class CreateScheduleUseCase {
             throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
         }
 
-        Instant now = Instant.now(clock);
-        ScheduleSlot candidate;
-        try {
-            candidate = ScheduleSlot.create(actorKeycloakId, serviceId, startAt, endAt, now);
-        } catch (IllegalArgumentException ex) {
-            ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        if (startsAt == null || endsAt == null) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.BAD_REQUEST,
+                    "startsAt and endsAt are required"
+            );
             problem.setTitle("Invalid schedule slot");
             problem.setProperty("code", "INVALID_SCHEDULE_SLOT");
-            throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, ex);
+            throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
         }
+
+        Instant now = Instant.now(clock);
+        if (startsAt.isBefore(now)) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.BAD_REQUEST,
+                    "Schedule startsAt cannot be in the past"
+            );
+            problem.setTitle("Invalid schedule slot");
+            problem.setProperty("code", "SLOT_IN_PAST");
+            throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
+        }
+
+        long minutes = Duration.between(startsAt, endsAt).toMinutes();
+        if (!endsAt.isAfter(startsAt)
+                || minutes < ScheduleSlot.MIN_DURATION_MINUTES
+                || minutes > ScheduleSlot.MAX_DURATION_MINUTES) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.BAD_REQUEST,
+                    "Schedule duration must be between 15 and 180 minutes"
+            );
+            problem.setTitle("Invalid schedule duration");
+            problem.setProperty("code", "INVALID_SLOT_DURATION");
+            throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
+        }
+
+        ScheduleSlot candidate = ScheduleSlot.create(actorKeycloakId, serviceId, startsAt, endsAt, now);
 
         boolean hasOverlap = repository.findActiveByTutorAndRange(actorKeycloakId, candidate.startAt(), candidate.endAt())
                 .stream()
