@@ -1,7 +1,7 @@
 {
   "realm": "mentor",
   "enabled": true,
-  "displayName": "Mentor local development",
+  "displayName": "Mentor",
   "sslRequired": "external",
   "registrationAllowed": false,
   "resetPasswordAllowed": false,
