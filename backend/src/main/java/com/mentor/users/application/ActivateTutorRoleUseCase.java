@@ -1,6 +1,7 @@
 package com.mentor.users.application;
 
 import com.mentor.auth.application.IdentityProvisioning;
+import com.mentor.auth.application.RegistrationFailure;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -28,12 +29,25 @@ public class ActivateTutorRoleUseCase {
             throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
         }
 
-        boolean alreadyHadTutorInToken = currentRoles.contains("TUTOR");
+        boolean hadTutorInToken = currentRoles.contains("TUTOR");
         boolean assignedNow = false;
 
-        if (!alreadyHadTutorInToken) {
+        if (!hadTutorInToken) {
             try {
                 assignedNow = identityProvisioning.assignTutorRole(keycloakUserId);
+            } catch (RegistrationFailure ex) {
+                HttpStatus status = HttpStatus.resolve(ex.status());
+                if (status == null || status.is5xxServerError()) {
+                    status = HttpStatus.SERVICE_UNAVAILABLE;
+                }
+                ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+                problem.setTitle(status == HttpStatus.SERVICE_UNAVAILABLE
+                        ? "Identity service unavailable"
+                        : "Tutor role activation failed");
+                problem.setProperty("code", status == HttpStatus.SERVICE_UNAVAILABLE
+                        ? "KEYCLOAK_UNAVAILABLE"
+                        : "TUTOR_ROLE_ACTIVATION_FAILED");
+                throw new ErrorResponseException(status, problem, ex);
             } catch (RuntimeException ex) {
                 ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                         HttpStatus.SERVICE_UNAVAILABLE,
@@ -54,11 +68,12 @@ public class ActivateTutorRoleUseCase {
         }
         List<String> sortedRoles = updatedRoles.stream().distinct().sorted().toList();
 
+        boolean tokenRefreshRequired = !hadTutorInToken;
         String message = assignedNow
                 ? "Tutor mode activated successfully"
                 : "Tutor mode is already active";
 
-        return new ActivationOutcome(sortedRoles, assignedNow, message);
+        return new ActivationOutcome(sortedRoles, tokenRefreshRequired, message);
     }
 
     public record ActivationOutcome(List<String> roles, boolean tokenRefreshRequired, String message) { }

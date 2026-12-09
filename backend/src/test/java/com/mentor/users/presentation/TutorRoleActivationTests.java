@@ -96,6 +96,21 @@ class TutorRoleActivationTests {
         assertEquals(List.of("STUDENT", "TUTOR"), profile.roles());
     }
 
+    @Test
+    void requiresTokenRefreshWhenAlreadyTutorInKeycloakButMissingInToken() {
+    when(profiles.findByKeycloakId("user-1")).thenReturn(Optional.empty());
+    when(identityProvisioning.assignTutorRole("user-1")).thenReturn(false);
+
+    var token = jwt(Map.of("email", "luis@uce.edu.ec", "name", "Luis Mora", "email_verified", true));
+    var auth = new TestingAuthenticationToken("student", null, "ROLE_STUDENT");
+
+    var response = controller.activateTutorRole(token, auth);
+
+    assertTrue(response.tokenRefreshRequired());
+    assertEquals(List.of("STUDENT", "TUTOR"), response.user().roles());
+    verify(identityProvisioning, times(1)).assignTutorRole("user-1");
+    }
+
     private Jwt jwt(Map<String, Object> claims) {
         return Jwt.withTokenValue("test-only")
                 .header("alg", "RS256")
