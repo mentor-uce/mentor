@@ -78,7 +78,7 @@ class ServiceEndpointsTests {
                 List.of("TUTOR"),
                 "Álgebra Lineal",
                 "Matemática",
-                "Sesión de práctica",
+                "Sesión de práctica — sesión de práctica detallada para estudiantes.",
                 ServiceModality.VIRTUAL,
                 "Ignorado en virtual",
                 0,
