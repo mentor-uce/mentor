@@ -25,3 +25,10 @@ export type {
   ServicesPort,
   ServiceTutorSummary,
 } from './servicesPort';
+export type {
+  PublicSettings,
+  PublicSettingsPort,
+  ServiceFormValues,
+  TutorServiceResponse,
+  TutorServicesPort,
+} from './tutorServicesPort';
