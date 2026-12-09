@@ -25,7 +25,7 @@ public class DeleteScheduleUseCase {
                             "Schedule not found"
                     );
                     problem.setTitle("Not found");
-                    problem.setProperty("code", "SCHEDULE_NOT_FOUND");
+                    problem.setProperty("code", "NOT_FOUND");
                     return new ErrorResponseException(HttpStatus.NOT_FOUND, problem, null);
                 });
 
