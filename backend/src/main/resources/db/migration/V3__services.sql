@@ -1,9 +1,10 @@
--- Tutoring services published by tutors (MEN-97).
+﻿-- Tutoring services published by tutors (MEN-97).
 -- V3 is reserved for services; V4 will introduce schedules (MEN-105).
 
 CREATE TABLE mentor_services (
     id UUID PRIMARY KEY,
     tutor_keycloak_id VARCHAR(255) NOT NULL,
+    title VARCHAR(160) NOT NULL,
     subject VARCHAR(160) NOT NULL,
     description TEXT NOT NULL,
     modality VARCHAR(20) NOT NULL,
