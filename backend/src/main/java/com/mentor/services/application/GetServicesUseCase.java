@@ -43,18 +43,20 @@ public class GetServicesUseCase {
         return toResponse(service, now, true);
     }
 
-    public List<ServiceResponse> getMine(String tutorKeycloakId) {
+    public PageDto<ServiceResponse> getMine(String tutorKeycloakId, int page, int size) {
         Instant now = Instant.now(clock);
-        return repository.findAllByTutorKeycloakId(tutorKeycloakId).stream()
+        List<ServiceResponse> items = repository.findAllByTutorKeycloakId(tutorKeycloakId).stream()
                 .map(service -> toResponse(service, now, true))
                 .toList();
+        return PageDto.of(items, page, size);
     }
 
-    public List<ServiceResponse> getAllActive() {
+    public PageDto<ServiceResponse> getAllActive(int page, int size) {
         Instant now = Instant.now(clock);
-        return repository.findAllActive().stream()
+        List<ServiceResponse> items = repository.findAllActive().stream()
                 .map(service -> toResponse(service, now, true))
                 .toList();
+        return PageDto.of(items, page, size);
     }
 
     private ServiceResponse toResponse(TutorService service, Instant now, boolean includeAvailability) {

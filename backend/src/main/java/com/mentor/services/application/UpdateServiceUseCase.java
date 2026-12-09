@@ -87,13 +87,14 @@ public class UpdateServiceUseCase {
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
         }
 
-        if (hourlyPriceCents > publicSettings.maxHourlyPriceCents()) {
+        Integer maxCap = publicSettings.maxHourlyPriceCents();
+        if (maxCap != null && hourlyPriceCents > maxCap) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                     HttpStatus.BAD_REQUEST,
-                    "hourlyPriceCents exceeds maximum allowed limit of " + publicSettings.maxHourlyPriceCents()
+                    "hourlyPriceCents exceeds maximum allowed limit of " + maxCap
             );
             problem.setTitle("Invalid service price");
-            problem.setProperty("code", "MAX_HOURLY_PRICE_EXCEEDED");
+            problem.setProperty("code", "PRICE_ABOVE_CAP");
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
         }
 

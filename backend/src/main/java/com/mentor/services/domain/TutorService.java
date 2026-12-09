@@ -79,14 +79,17 @@ public class TutorService {
             Instant now
     ) {
         String cleanTitle = requireNonBlank(title, "title must not be blank");
-        if (cleanTitle.length() > 160) {
-            throw new IllegalArgumentException("title must be at most 160 characters");
+        if (cleanTitle.length() < 5 || cleanTitle.length() > 80) {
+            throw new IllegalArgumentException("title must be between 5 and 80 characters");
         }
         String cleanSubject = requireNonBlank(subject, "subject must not be blank");
-        if (cleanSubject.length() > 160) {
-            throw new IllegalArgumentException("subject must be at most 160 characters");
+        if (cleanSubject.length() < 2 || cleanSubject.length() > 120) {
+            throw new IllegalArgumentException("subject must be between 2 and 120 characters");
         }
         String cleanDescription = requireNonBlank(description, "description must not be blank");
+        if (cleanDescription.length() < 20 || cleanDescription.length() > 1000) {
+            throw new IllegalArgumentException("description must be between 20 and 1000 characters");
+        }
         ServiceModality resolvedModality = Objects.requireNonNull(modality, "modality must not be null");
 
         String cleanMeetingPoint;
@@ -97,9 +100,9 @@ public class TutorService {
             cleanMeetingPoint = null;
         } else {
             cleanMeetingPoint = requireNonBlank(meetingPoint, "meetingPoint is required for IN_PERSON modality");
-            if (cleanMeetingPoint.length() > 255) {
-                throw new IllegalArgumentException("meetingPoint must be at most 255 characters");
-            }
+            if (cleanMeetingPoint.length() > 300) {
+            throw new IllegalArgumentException("meetingPoint must be at most 300 characters");
+        }
         }
 
         if (hourlyPriceCents < 0) {

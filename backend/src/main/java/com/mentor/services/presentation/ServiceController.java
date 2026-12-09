@@ -23,6 +23,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -210,14 +211,21 @@ public class ServiceController {
     @GetMapping("/mine")
     @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "List services created by the authenticated tutor")
-    public List<ServiceResponse> getMine(@AuthenticationPrincipal Jwt jwt) {
-        return getServicesUseCase.getMine(jwt.getSubject());
+    public PageDto<ServiceResponse> getMine(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return getServicesUseCase.getMine(jwt.getSubject(), page, size);
     }
 
     @GetMapping
     @Operation(summary = "List active tutoring services")
-    public List<ServiceResponse> list() {
-        return getServicesUseCase.getAllActive();
+    public PageDto<ServiceResponse> list(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return getServicesUseCase.getAllActive(page, size);
     }
 
     private static List<String> extractRoles(Authentication authentication) {
