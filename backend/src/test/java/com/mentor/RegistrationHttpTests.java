@@ -72,6 +72,10 @@ class RegistrationHttpTests {
                 public String createStudent(RegistrationCommand command) { return UUID.randomUUID().toString(); }
                 public void deleteCreatedStudent(String id) { }
                 public boolean sendVerification(String id) { return false; }
+                @Override
+                public boolean assignTutorRole(String keycloakUserId) {
+                 throw new UnsupportedOperationException("Not used in registration tests");
+                }
             };
         }
     }
