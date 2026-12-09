@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ServiceCard } from '@/features/catalog/components/ServiceCard';
 import { SearchBox, ServiceFilters } from '@/features/catalog/components/ServiceFilters';
 import { useServiceSearchQuery } from '@/features/catalog/hooks/useServiceSearchQuery';
@@ -36,6 +37,7 @@ export interface ServiceSearchPageProps {
  * Loading, empty and error states are handled explicitly.
  */
 export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now }) => {
+  const navigate = useNavigate();
   /** Filters being edited in the panel; only "Aplicar filtros" commits them. */
   const [draft, setDraft] = useState<ServiceSearchFilters>(BASE_FILTERS);
   const [applied, setApplied] = useState<ServiceSearchFilters>(BASE_FILTERS);
@@ -159,7 +161,11 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
               <ul className="grid gap-4 tablet:grid-cols-2">
                 {data.content.map((s) => (
                   <li key={s.id}>
-                    <ServiceCard service={s} now={now} />
+                    <ServiceCard
+                      service={s}
+                      now={now}
+                      onViewProfile={(service) => navigate(`/search/${service.id}`)}
+                    />
                   </li>
                 ))}
               </ul>

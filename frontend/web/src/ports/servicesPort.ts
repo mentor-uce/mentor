@@ -48,3 +48,32 @@ export interface ServiceSearchFilters {
 export interface ServicesPort {
   search(filters: ServiceSearchFilters, signal?: AbortSignal): Promise<Page<ServiceResponse>>;
 }
+
+/** `ScheduleDto` of the F2/F3 contract: one future bookable slot linked to a service (D8). */
+export interface ScheduleResponse {
+  readonly id: string;
+  readonly serviceId: string;
+  /** ISO-8601 UTC instants. */
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly status: 'AVAILABLE' | 'RESERVED';
+}
+
+/** Raised when `GET /services/{serviceId}` answers 404. */
+export class ServiceNotFoundError extends Error {
+  constructor(serviceId: string) {
+    super(`Service ${serviceId} was not found`);
+    this.name = 'ServiceNotFoundError';
+  }
+}
+
+/**
+ * Service detail port (F2/F3 contract): `GET /services/{serviceId}` and
+ * `GET /services/{serviceId}/schedules`. MEN-115 swaps the mock adapter for the real API.
+ */
+export interface ServiceDetailPort {
+  /** Rejects with `ServiceNotFoundError` when the service does not exist. */
+  getById(serviceId: string, signal?: AbortSignal): Promise<ServiceResponse>;
+  /** Future slots ordered by `startsAt` then `id`; an empty page when there are none. */
+  listSchedules(serviceId: string, signal?: AbortSignal): Promise<Page<ScheduleResponse>>;
+}

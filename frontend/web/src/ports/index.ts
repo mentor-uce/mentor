@@ -14,8 +14,11 @@ export type {
   RealtimePort,
   RealtimeTokenProvider,
 } from './realtimePort';
+export { ServiceNotFoundError } from './servicesPort';
 export type {
   Page,
+  ScheduleResponse,
+  ServiceDetailPort,
   ServiceModality,
   ServiceResponse,
   ServiceSearchFilters,

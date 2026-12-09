@@ -1,6 +1,13 @@
-import { MOCK_SERVICES, paginateMock } from '@/features/catalog/model/serviceMocks';
+import {
+  buildMockSchedules,
+  MOCK_SERVICES,
+  paginateMock,
+} from '@/features/catalog/model/serviceMocks';
+import { ServiceNotFoundError } from '@/ports';
 import type {
   Page,
+  ScheduleResponse,
+  ServiceDetailPort,
   ServiceResponse,
   ServiceSearchFilters,
   ServicesPort,
@@ -44,7 +51,35 @@ export class ServicesMockAdapter implements ServicesPort {
     const filtered = applySort(applyFilters(this.items, filters), filters.sort);
     return paginateMock(filtered, filters.page ?? 0, filters.size ?? 20);
   }
-
 }
 
 export const servicesMockAdapter = new ServicesMockAdapter(MOCK_SERVICES, 250);
+
+/**
+ * Mock `ServiceDetailPort` shaped exactly like the API contract (404 for unknown ids,
+ * empty page for services without slots). Replaced by the real REST adapter in MEN-115.
+ */
+export class ServiceDetailMockAdapter implements ServiceDetailPort {
+  constructor(
+    private readonly items: ServiceResponse[] = MOCK_SERVICES,
+    private readonly latencyMs = 0,
+  ) {}
+
+  private async find(serviceId: string): Promise<ServiceResponse> {
+    if (this.latencyMs > 0) await new Promise((r) => setTimeout(r, this.latencyMs));
+    const service = this.items.find((s) => s.id === serviceId);
+    if (!service) throw new ServiceNotFoundError(serviceId);
+    return service;
+  }
+
+  async getById(serviceId: string): Promise<ServiceResponse> {
+    return this.find(serviceId);
+  }
+
+  async listSchedules(serviceId: string): Promise<Page<ScheduleResponse>> {
+    const content = buildMockSchedules(await this.find(serviceId));
+    return { content, page: 0, size: content.length, totalElements: content.length, totalPages: 1 };
+  }
+}
+
+export const serviceDetailMockAdapter = new ServiceDetailMockAdapter(MOCK_SERVICES, 250);

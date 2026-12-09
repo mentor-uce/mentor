@@ -1,4 +1,4 @@
-import type { Page, ServiceModality, ServiceResponse } from '@/ports/servicesPort';
+import type { Page, ScheduleResponse, ServiceModality, ServiceResponse } from '@/ports/servicesPort';
 
 interface MockRow {
   readonly n: number;
@@ -63,4 +63,25 @@ export function paginateMock(items: ServiceResponse[], page: number, size: numbe
     totalElements: items.length,
     totalPages: Math.max(1, Math.ceil(items.length / size)),
   };
+}
+
+/**
+ * Builds the future slots of a mock service, shaped like `ScheduleDto` (D8: each slot lasts the
+ * service duration). Slots start on the service's `nextAvailableSlotAt` and then every other day;
+ * the second slot is `RESERVED` so the detail page can show both states.
+ */
+export function buildMockSchedules(service: ServiceResponse): ScheduleResponse[] {
+  if (!service.nextAvailableSlotAt) return [];
+  const first = new Date(service.nextAvailableSlotAt).getTime();
+  return [0, 1, 2, 3].map((i) => {
+    const startsAt = new Date(first + i * 2 * 86_400_000);
+    const endsAt = new Date(startsAt.getTime() + service.durationMinutes * 60_000);
+    return {
+      id: `${service.id.slice(0, -2)}${String(i + 1).padStart(2, '0')}`,
+      serviceId: service.id,
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      status: i === 1 ? 'RESERVED' : 'AVAILABLE',
+    };
+  });
 }
