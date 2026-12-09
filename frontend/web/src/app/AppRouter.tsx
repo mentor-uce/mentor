@@ -19,6 +19,7 @@ import { ServiceDetailPage } from '@/pages/catalog/ServiceDetailPage';
 import { ServiceSearchPage } from '@/pages/catalog/ServiceSearchPage';
 import { MyServicesPage } from '@/pages/tutor/MyServicesPage';
 import { ServiceFormPage } from '@/pages/tutor/ServiceFormPage';
+import { TutorSchedulePage } from '@/pages/tutor/TutorSchedulePage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { Badge, Button, CardContainer } from '@/shared/ui';
 
@@ -123,7 +124,8 @@ const DashboardHomeView: React.FC = () => {
  * - Authenticated routes (`RequireAuth`): `/dashboard`, `/profile`
  * - Verified Student routes (`RequireAuth` + `RequireVerified` + `RequireRole(['STUDENT'])`): `/search`
  * - Verified Tutor routes (`RequireAuth` + `RequireVerified` + `RequireRole(['TUTOR'])`):
- *   `/tutor/services` (My services), `/tutor/services/new`, `/tutor/services/:serviceId/edit`
+ *   `/tutor/services` (My services), `/tutor/services/new`, `/tutor/services/:serviceId/edit`,
+ *   `/tutor/schedule` (My schedule)
  *   and `/tutor/*` (tutoring microfrontend)
  * - Verified Admin routes (`RequireAuth` + `RequireVerified` + `RequireRole(['ADMIN'])`): `/admin/*`
  * - Default `/` redirect to `/login` and wildcard `*` 404 fallback
@@ -176,6 +178,7 @@ export const AppRouter: React.FC = () => {
               <Route path="/tutor/services" element={<MyServicesPage />} />
               <Route path="/tutor/services/new" element={<ServiceFormPage />} />
               <Route path="/tutor/services/:serviceId/edit" element={<ServiceFormPage />} />
+              <Route path="/tutor/schedule" element={<TutorSchedulePage />} />
               <Route
                 path="/tutor/*"
                 element={<MicrofrontendHost remoteId="mfe-tutoring" />}

@@ -32,3 +32,10 @@ export type {
   TutorServiceResponse,
   TutorServicesPort,
 } from './tutorServicesPort';
+export { SlotOverlapError, SlotReservedError } from './tutorSchedulePort';
+export type {
+  NewSlotValues,
+  TutorSchedulePort,
+  TutorSlot,
+  TutorSlotStatus,
+} from './tutorSchedulePort';
