@@ -36,6 +36,23 @@ class TutorRoleActivationTests {
     }
 
     @Test
+    void returns503WhenKeycloakFails() {
+        doThrow(new RuntimeException("Keycloak timeout"))
+                .when(identityProvisioning).assignTutorRole("user-1");
+
+        var token = jwt(Map.of("email", "carlos@uce.edu.ec", "name", "Carlos Ruiz", "email_verified", true));
+        var auth = new TestingAuthenticationToken("student", null, "ROLE_STUDENT");
+
+        ErrorResponseException ex = assertThrows(ErrorResponseException.class,
+                () -> controller.activateTutorRole(token, auth));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
+        assertEquals("KEYCLOAK_UNAVAILABLE", ex.getBody().getProperties().get("code"));
+        verify(identityProvisioning, times(1)).assignTutorRole("user-1");
+        verify(profiles, never()).findByKeycloakId("user-1");
+    }
+
+    @Test
     void activatesTutorRoleAndKeepsStudentRole() {
         when(profiles.findByKeycloakId("user-1")).thenReturn(Optional.empty());
         when(identityProvisioning.assignTutorRole("user-1")).thenReturn(true);
@@ -46,6 +63,7 @@ class TutorRoleActivationTests {
         var response = controller.activateTutorRole(token, auth);
 
         assertTrue(response.tokenRefreshRequired());
+        assertEquals("Tutor mode activated successfully", response.message());
         assertEquals("user-1", response.user().id());
         assertEquals(List.of("STUDENT", "TUTOR"), response.user().roles());
         verify(identityProvisioning, times(1)).assignTutorRole("user-1");
@@ -61,6 +79,7 @@ class TutorRoleActivationTests {
         var response = controller.activateTutorRole(token, auth);
 
         assertFalse(response.tokenRefreshRequired());
+        assertEquals("Tutor mode is already active", response.message());
         assertEquals(List.of("STUDENT", "TUTOR"), response.user().roles());
         verify(identityProvisioning, never()).assignTutorRole("user-1");
     }

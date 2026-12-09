@@ -4,9 +4,9 @@ import com.mentor.auth.application.IdentityProvisioning;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
 import org.springframework.web.ErrorResponseException;
-import org.springframework.http.ProblemDetail;
 
 @Service
 public class ActivateTutorRoleUseCase {
@@ -29,7 +29,21 @@ public class ActivateTutorRoleUseCase {
         }
 
         boolean alreadyHadTutorInToken = currentRoles.contains("TUTOR");
-        boolean assignedNow = !alreadyHadTutorInToken && identityProvisioning.assignTutorRole(keycloakUserId);
+        boolean assignedNow = false;
+
+        if (!alreadyHadTutorInToken) {
+            try {
+                assignedNow = identityProvisioning.assignTutorRole(keycloakUserId);
+            } catch (RuntimeException ex) {
+                ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Tutor role activation is temporarily unavailable"
+                );
+                problem.setTitle("Identity service unavailable");
+                problem.setProperty("code", "KEYCLOAK_UNAVAILABLE");
+                throw new ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE, problem, ex);
+            }
+        }
 
         List<String> updatedRoles = new ArrayList<>(currentRoles);
         if (!updatedRoles.contains("STUDENT")) {
