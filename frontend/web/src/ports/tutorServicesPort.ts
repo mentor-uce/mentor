@@ -1,13 +1,13 @@
 /**
  * Tutor-side services port: the "My services" list and the create / edit form (MEN-100).
- * The request shape follows the `ServiceDto` fields of the F2/F3 contract; MEN-102 swaps the
- * mock adapter for the real API once the service endpoints of MEN-98 are available.
+ * The request shape follows the `ServiceDto` fields of the F2/F3 contract and the real
+ * `/api/v1/services` endpoints of MEN-98 (MEN-102). Publishing / hiding a service is out of
+ * this sprint, so the API has no `active` flag.
  */
 import type { ServiceModality, ServiceResponse } from './servicesPort';
 
-/** A service owned by the signed-in tutor. `active` false means hidden from the catalog. */
+/** A service owned by the signed-in tutor. */
 export interface TutorServiceResponse extends ServiceResponse {
-  readonly active: boolean;
   /** Number of AVAILABLE slots linked to the service ("N libres" in the Figma list). */
   readonly freeSlotCount: number;
 }
@@ -37,8 +37,6 @@ export interface TutorServicesPort {
   getMine(serviceId: string): Promise<TutorServiceResponse>;
   create(values: ServiceFormValues): Promise<TutorServiceResponse>;
   update(serviceId: string, values: ServiceFormValues): Promise<TutorServiceResponse>;
-  /** Publishes (`true`) or hides (`false`) the service. */
-  setActive(serviceId: string, active: boolean): Promise<TutorServiceResponse>;
 }
 
 export interface PublicSettingsPort {
