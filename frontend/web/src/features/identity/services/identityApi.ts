@@ -153,8 +153,8 @@ export async function updateCurrentUserProfile(
 /**
  * Activates the dual-role `TUTOR` capability (`POST /users/me/tutor-role`) while
  * preserving the `STUDENT` role. Forces an immediate in-memory Keycloak token
- * refresh (`updateToken(-1)`) when `tokenRefreshRequired` is true or upon
- * successful role activation so subsequent API calls carry the updated JWT roles.
+ * refresh (`updateToken(-1)`) only when the backend reports `tokenRefreshRequired`,
+ * so subsequent API calls carry the updated JWT roles.
  */
 export async function activateTutorRole(): Promise<ActivateTutorRoleResponse> {
   const response = await apiClient.post<{
@@ -164,7 +164,7 @@ export async function activateTutorRole(): Promise<ActivateTutorRoleResponse> {
   }>('/users/me/tutor-role');
   const data = response.data;
 
-  if ((data.tokenRefreshRequired || true) && keycloakClient.authenticated) {
+  if (data.tokenRefreshRequired && keycloakClient.authenticated) {
     try {
       await keycloakClient.updateToken(-1);
       syncTokensFromKeycloak();

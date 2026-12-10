@@ -28,7 +28,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const toggleSidebar = useAppStore((state) => state.toggleSidebar);
 
   return (
-    <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 flex items-center justify-between gap-4 border-b border-mentor-border bg-white/95 px-4 py-3 backdrop-blur-md mobile-lg:px-6 tablet:px-8">
+    <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 flex items-center justify-between gap-2 mobile-lg:gap-4 border-b border-mentor-border bg-white/95 px-4 py-3 backdrop-blur-md mobile-lg:px-6 tablet:px-8">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -70,6 +70,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           <button
             type="button"
             onClick={onLogout}
+            aria-label="Cerrar sesión"
             className="inline-flex items-center gap-1.5 rounded-btn border border-mentor-border px-3 py-1.5 font-sans text-xs font-semibold text-noche transition-colors hover:bg-hielo focus:outline-none focus-visible:ring-2 focus-visible:ring-cielo"
           >
             <Icon size={14}>
@@ -77,7 +78,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </Icon>
-            <span>Cerrar sesión</span>
+            {/* Icon only on mobile so the bar fits in 390px (MEN-116); the drawer also has the action. */}
+            <span className="hidden tablet:inline">Cerrar sesión</span>
           </button>
         )}
       </div>

@@ -15,6 +15,11 @@ import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { UnauthorizedPage } from '@/pages/auth/UnauthorizedPage';
 import { VerifyEmailPendingPage } from '@/pages/auth/VerifyEmailPendingPage';
 import { VerifyEmailResultPage } from '@/pages/auth/VerifyEmailResultPage';
+import { ServiceDetailPage } from '@/pages/catalog/ServiceDetailPage';
+import { ServiceSearchPage } from '@/pages/catalog/ServiceSearchPage';
+import { MyServicesPage } from '@/pages/tutor/MyServicesPage';
+import { ServiceFormPage } from '@/pages/tutor/ServiceFormPage';
+import { TutorSchedulePage } from '@/pages/tutor/TutorSchedulePage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { Badge, Button, CardContainer } from '@/shared/ui';
 
@@ -117,7 +122,11 @@ const DashboardHomeView: React.FC = () => {
  * Protected React Router v6+ hierarchy for the Mentor Web SPA (MEN-27 / MEN-28):
  * - Public entry routes: `/login`, `/register`, `/verify-email`, `/verify-email/callback`, `/unauthorized`
  * - Authenticated routes (`RequireAuth`): `/dashboard`, `/profile`
- * - Verified Tutor routes (`RequireAuth` + `RequireVerified` + `RequireRole(['TUTOR'])`): `/tutor/*`
+ * - Verified Student routes (`RequireAuth` + `RequireVerified` + `RequireRole(['STUDENT'])`): `/search`
+ * - Verified Tutor routes (`RequireAuth` + `RequireVerified` + `RequireRole(['TUTOR'])`):
+ *   `/tutor/services` (My services), `/tutor/services/new`, `/tutor/services/:serviceId/edit`,
+ *   `/tutor/schedule` (My schedule)
+ *   and `/tutor/*` (tutoring microfrontend)
  * - Verified Admin routes (`RequireAuth` + `RequireVerified` + `RequireRole(['ADMIN'])`): `/admin/*`
  * - Default `/` redirect to `/login` and wildcard `*` 404 fallback
  */
@@ -155,9 +164,21 @@ export const AppRouter: React.FC = () => {
           </Route>
           <Route path="/profile" element={<ProfilePage onNavigate={navigate} />} />
 
+          {/* Verified Student Routes */}
+          <Route element={<RequireVerified />}>
+            <Route element={<RequireRole allowedRoles={['STUDENT']} />}>
+              <Route path="/search" element={<ServiceSearchPage />} />
+              <Route path="/search/:serviceId" element={<ServiceDetailPage />} />
+            </Route>
+          </Route>
+
           {/* Verified Tutor Routes */}
           <Route element={<RequireVerified />}>
             <Route element={<RequireRole allowedRoles={['TUTOR']} />}>
+              <Route path="/tutor/services" element={<MyServicesPage />} />
+              <Route path="/tutor/services/new" element={<ServiceFormPage />} />
+              <Route path="/tutor/services/:serviceId/edit" element={<ServiceFormPage />} />
+              <Route path="/tutor/schedule" element={<TutorSchedulePage />} />
               <Route
                 path="/tutor/*"
                 element={<MicrofrontendHost remoteId="mfe-tutoring" />}

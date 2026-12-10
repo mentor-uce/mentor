@@ -40,6 +40,12 @@ export type AuthFailureHandler = (
   error: ApiGatewayError,
 ) => void;
 
+/**
+ * Business rejections that arrive as `403` but are not authorization failures: the
+ * session stays valid and the calling screen explains what to do (e.g. verify the email).
+ */
+const NON_AUTH_FAILURE_CODES = { ACCOUNT_NOT_VERIFIED: 'ACCOUNT_NOT_VERIFIED' } as const;
+
 let authFailureHandler: AuthFailureHandler | null = null;
 
 /**
@@ -108,13 +114,15 @@ apiClient.interceptors.request.use(
 /**
  * Response interceptor: passes successful JSON responses through and normalizes
  * network, timeout, cancellation, and HTTP errors into `ApiGatewayError`.
- * Invokes `authFailureHandler` on `401` and `403` responses for centralized session control.
+ * Invokes `authFailureHandler` on `401` and `403` responses for centralized session control,
+ * except for the `ACCOUNT_NOT_VERIFIED` business rejection, which the screen handles itself.
  */
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const normalized = normalizeApiError(error);
-    if (normalized.statusCode === 401 || normalized.statusCode === 403) {
+    const isBusinessRejection = normalized.code === NON_AUTH_FAILURE_CODES.ACCOUNT_NOT_VERIFIED;
+    if (!isBusinessRejection && (normalized.statusCode === 401 || normalized.statusCode === 403)) {
       authFailureHandler?.(normalized.statusCode, normalized);
     }
     return Promise.reject(normalized);

@@ -14,3 +14,28 @@ export type {
   RealtimePort,
   RealtimeTokenProvider,
 } from './realtimePort';
+export { ServiceNotFoundError } from './servicesPort';
+export type {
+  Page,
+  ScheduleResponse,
+  ServiceDetailPort,
+  ServiceModality,
+  ServiceResponse,
+  ServiceSearchFilters,
+  ServicesPort,
+  ServiceTutorSummary,
+} from './servicesPort';
+export type {
+  PublicSettings,
+  PublicSettingsPort,
+  ServiceFormValues,
+  TutorServiceResponse,
+  TutorServicesPort,
+} from './tutorServicesPort';
+export { SlotOverlapError, SlotReservedError } from './tutorSchedulePort';
+export type {
+  NewSlotValues,
+  TutorSchedulePort,
+  TutorSlot,
+  TutorSlotStatus,
+} from './tutorSchedulePort';

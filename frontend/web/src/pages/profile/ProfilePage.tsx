@@ -185,21 +185,22 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const handleConfirmTutorActivation = () => {
     setTutorError(undefined);
     activateTutorMutation.mutate(undefined, {
-      onSuccess: (response) => {
+      onSuccess: () => {
         setIsTutorModalOpen(false);
         setTutorActivatedBanner(true);
         addNotification({
           type: 'success',
           title: 'Modo Tutor activado',
-          message:
-            response.message ||
-            'Conservas tu rol STUDENT y ahora también tienes el rol TUTOR.',
+          message: 'Conservas tu rol STUDENT y ahora también tienes el rol TUTOR.',
         });
       },
       onError: (error) => {
         setIsTutorModalOpen(false);
+        // The backend answers ACCOUNT_NOT_VERIFIED when the email is still unverified.
         setTutorError(
-          error.message || 'No se pudo activar el Modo Tutor en este momento.',
+          error.code === 'ACCOUNT_NOT_VERIFIED'
+            ? 'Verifica tu correo institucional @uce.edu.ec para activar el Modo Tutor.'
+            : error.message || 'No se pudo activar el Modo Tutor en este momento.',
         );
       },
     });

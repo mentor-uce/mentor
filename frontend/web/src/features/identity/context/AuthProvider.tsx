@@ -42,6 +42,8 @@ export interface AuthContextValue {
   status: AuthSessionStatus;
   errorMessage: string | null;
   sessionExpired: boolean;
+  isLoggingOut: boolean;
+  logoutErrorMessage: string | null;
   isAuthenticated: boolean;
   hasRole: (role: UserRole) => boolean;
   login: (redirectTo?: string) => Promise<void>;
@@ -164,6 +166,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const status = useAuthStore((state) => state.status);
   const errorMessage = useAuthStore((state) => state.errorMessage);
   const sessionExpired = useAuthStore((state) => state.sessionExpired);
+  const isLoggingOut = useAuthStore((state) => state.isLoggingOut);
+  const logoutErrorMessage = useAuthStore((state) => state.logoutErrorMessage);
   const hasRole = useAuthStore((state) => state.hasRole);
 
   const setSession = useAuthStore((state) => state.setSession);
@@ -263,32 +267,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [clearSession, markSessionExpired, navigate, setActiveContext, setError, setSession]);
 
   const login = useCallback(async (redirectTo?: string) => {
+    // A sign-in started while Keycloak is still closing the session would reuse it.
+    if (useAuthStore.getState().isLoggingOut) return;
     const safePath = sanitizeRedirectPath(redirectTo, '/dashboard');
     const redirectUri = `${runtimeConfig.appUrl.replace(/\/+$/, '')}${safePath}`;
     await keycloakClient.login({ redirectUri });
   }, []);
 
   const logout = useCallback(async () => {
+    if (useAuthStore.getState().isLoggingOut) return;
+    useAuthStore.getState().beginLogout();
     socketIoRealtimeAdapter.disconnect();
-    let logoutFailed = false;
     try {
-      await keycloakClient.logout({
-        redirectUri: runtimeConfig.landingUrl,
-      });
+      // Ends the Keycloak SSO session through the OIDC end-session endpoint
+      // (`post_logout_redirect_uri` = public landing page). The promise can settle as soon
+      // as the navigation starts, so `isLoggingOut` stays true until the page unloads.
+      await keycloakClient.logout({ redirectUri: runtimeConfig.landingUrl });
     } catch {
-      logoutFailed = true;
-    } finally {
-      if (typeof keycloakClient.clearToken === 'function') {
-        keycloakClient.clearToken();
-      }
-      clearTokensInMemory();
-      clearSession();
-      setActiveContext('public');
-      if (logoutFailed) {
-        navigate('/login', { replace: true });
-      }
+      // Not completed: keep the session and let the user retry instead of faking a sign-out.
+      useAuthStore
+        .getState()
+        .failLogout('No se pudo cerrar la sesión. Inténtalo de nuevo.');
+      void socketIoRealtimeAdapter.connect();
+      return;
     }
-  }, [clearSession, navigate, setActiveContext]);
+    if (typeof keycloakClient.clearToken === 'function') {
+      keycloakClient.clearToken();
+    }
+    clearTokensInMemory();
+    clearSession();
+    setActiveContext('public');
+  }, [clearSession, setActiveContext]);
 
   const refreshSession = useCallback(async (): Promise<boolean> => {
     const token = await ensureFreshAccessToken(30);
@@ -341,6 +350,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       status,
       errorMessage,
       sessionExpired,
+      isLoggingOut,
+      logoutErrorMessage,
       isAuthenticated: status === 'authenticated' && user !== null,
       hasRole,
       login,
@@ -354,6 +365,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       status,
       errorMessage,
       sessionExpired,
+      isLoggingOut,
+      logoutErrorMessage,
       hasRole,
       login,
       logout,

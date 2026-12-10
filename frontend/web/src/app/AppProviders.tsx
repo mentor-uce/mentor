@@ -36,7 +36,7 @@ const FloatingNotifications: React.FC = () => {
     <div
       aria-live="polite"
       aria-label="Notificaciones del sistema"
-      className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] z-50 flex w-full max-w-sm flex-col gap-2.5 px-4 mobile-lg:px-0"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] tablet:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] z-50 flex w-full max-w-sm flex-col gap-2.5 px-4 mobile-lg:px-0"
     >
       {notifications.map((item) => (
         <div

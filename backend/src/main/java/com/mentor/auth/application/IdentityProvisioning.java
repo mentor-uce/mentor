@@ -5,4 +5,5 @@ public interface IdentityProvisioning {
     String createStudent(RegistrationCommand command);
     void deleteCreatedStudent(String id);
     boolean sendVerification(String id);
+    boolean assignTutorRole(String keycloakUserId);
 }
