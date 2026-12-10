@@ -28,8 +28,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Tutor "Mis servicios" screen (Figma): search, Todos / Publicados / Ocultos filters with ' +
-          'counts, and one card per service with edit and publish / hide actions. ' +
+          'Tutor "Mis servicios" screen (Figma): search and one card per service with its edit action. ' +
           'Stories inject a mock `TutorServicesPort`, so no backend is needed. After saving the ' +
           'form the tutor returns here and sees the new or updated service in the list.',
       },
