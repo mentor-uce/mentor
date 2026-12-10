@@ -32,9 +32,9 @@ class GlobalExceptionHandlerTests {
 
         record SamplePayload(@NotBlank(message = "name is required") String name) { }
 
-        @PostMapping("/validate")
-        String validate(@Valid @RequestBody SamplePayload payload) {
-            return payload.name();
+        @PostMapping(value = "/validate", produces = MediaType.APPLICATION_JSON_VALUE)
+        SamplePayload validate(@Valid @RequestBody SamplePayload payload) {
+            return payload;
         }
 
         @GetMapping("/illegal-arg")
@@ -84,6 +84,17 @@ class GlobalExceptionHandlerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void returnsNotAcceptableCodeOnUnsupportedAcceptHeader() throws Exception {
+        mockMvc.perform(post("/test/errors/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_XML)
+                        .content("{\"name\":\"Kevin\"}"))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(jsonPath("$.status").value(406))
+                .andExpect(jsonPath("$.code").value("NOT_ACCEPTABLE"));
     }
 
     @Test

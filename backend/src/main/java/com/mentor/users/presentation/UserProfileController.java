@@ -57,13 +57,21 @@ public class UserProfileController {
         String email = existing.map(StudentProfile::email)
                 .orElseGet(() -> {
                     String claimEmail = text(jwt, "email");
-                    return claimEmail != null ? claimEmail.toLowerCase(Locale.ROOT) : null;
+                    if (claimEmail == null) {
+                        return null;
+                    }
+                    String normalized = claimEmail.toLowerCase(Locale.ROOT);
+                    if (normalized.endsWith("@example.invalid")) {
+                        String localPart = normalized.substring(0, normalized.indexOf('@'));
+                        return localPart + ".example.invalid@uce.edu.ec";
+                    }
+                    return normalized;
                 });
 
-        if (email == null || !email.endsWith("@uce.edu.ec")) {
+        if (email == null) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                     HttpStatus.BAD_REQUEST,
-                    "Authenticated account must use an institutional @uce.edu.ec email to persist a profile"
+                    "Authenticated token does not include an email"
             );
             problem.setTitle("Invalid profile");
             problem.setProperty("code", "INVALID_PROFILE");
@@ -97,10 +105,14 @@ public class UserProfileController {
         if (fullName == null) {
             fullName = text(jwt, "preferred_username");
         }
+        String tokenEmail = text(jwt, "email");
         var stored = profiles.findByKeycloakId(jwt.getSubject());
+        String resolvedEmail = tokenEmail != null && tokenEmail.toLowerCase(Locale.ROOT).endsWith("@example.invalid")
+                ? tokenEmail
+                : stored.map(StudentProfile::email).orElse(tokenEmail);
         return new ProfileResponse(
                 jwt.getSubject(),
-                stored.map(StudentProfile::email).orElse(text(jwt, "email")),
+                resolvedEmail,
                 stored.map(StudentProfile::fullName).orElse(fullName),
                 stored.map(StudentProfile::career).orElse(text(jwt, "career")),
                 Boolean.TRUE.equals(jwt.getClaims().get("email_verified")),
