@@ -28,7 +28,7 @@ const VALID = {
   ...EMPTY_FORM,
   subject: 'Physics',
   title: 'Physics II',
-  description: 'Mechanics',
+  description: 'Kinematics, dynamics and energy with solved exercises.',
 };
 
 describe('validateServiceForm', () => {
@@ -41,6 +41,28 @@ describe('validateServiceForm', () => {
     expect(errors.subject).toBeDefined();
     expect(errors.title).toBeDefined();
     expect(errors.description).toBeDefined();
+  });
+
+  it('keeps title, subject, description and meeting point within the backend limits', () => {
+    const errorsOf = (patch: object) => validateServiceForm({ ...VALID, ...patch }, FREE_ONLY);
+
+    expect(errorsOf({ title: 'abcd' }).title).toBe('Escribe al menos 5 caracteres.');
+    expect(errorsOf({ title: 'abcde' }).title).toBeUndefined();
+    expect(errorsOf({ title: 'a'.repeat(80) }).title).toBeUndefined();
+    expect(errorsOf({ title: 'a'.repeat(81) }).title).toBe('Máximo 80 caracteres.');
+
+    expect(errorsOf({ subject: 'a' }).subject).toBe('Escribe al menos 2 caracteres.');
+    expect(errorsOf({ subject: 'a'.repeat(120) }).subject).toBeUndefined();
+    expect(errorsOf({ subject: 'a'.repeat(121) }).subject).toBe('Máximo 120 caracteres.');
+
+    expect(errorsOf({ description: 'a'.repeat(19) }).description).toBe('Escribe al menos 20 caracteres.');
+    expect(errorsOf({ description: 'a'.repeat(20) }).description).toBeUndefined();
+    expect(errorsOf({ description: 'a'.repeat(1000) }).description).toBeUndefined();
+    expect(errorsOf({ description: 'a'.repeat(1001) }).description).toBe('Máximo 1000 caracteres.');
+
+    const inPerson = { modality: 'IN_PERSON' as const };
+    expect(errorsOf({ ...inPerson, meetingPoint: 'a'.repeat(300) }).meetingPoint).toBeUndefined();
+    expect(errorsOf({ ...inPerson, meetingPoint: 'a'.repeat(301) }).meetingPoint).toBe('Máximo 300 caracteres.');
   });
 
   it('requires a meeting point only for in-person services', () => {
@@ -183,7 +205,7 @@ describe('ServiceFormPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Presencial' }));
     fireEvent.change(screen.getByLabelText('Materia'), { target: { value: 'Chemistry' } });
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Química general' } });
-    fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Reactions' } });
+    fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Basic reactions and stoichiometry explained.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     expect(await screen.findByText('Indica el punto de encuentro para la tutoría presencial.')).toBeInTheDocument();
 
@@ -254,7 +276,7 @@ describe('ServiceFormPage', () => {
     await screen.findByLabelText('Materia');
     fireEvent.change(screen.getByLabelText('Materia'), { target: { value: 'Math' } });
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Math I' } });
-    fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Basics' } });
+    fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Fundamentals of algebra and functions.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     expect(await screen.findByText('No se pudo guardar el servicio. Inténtalo de nuevo.')).toBeInTheDocument();
