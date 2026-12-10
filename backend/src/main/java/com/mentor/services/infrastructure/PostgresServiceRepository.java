@@ -161,7 +161,7 @@ public class PostgresServiceRepository implements ServiceRepository {
         }
 
         if (criteria.subject() != null) {
-            sql.append(" AND LOWER(subject) LIKE :subjectPattern ESCAPE '\\\\' ");
+            sql.append(" AND LOWER(subject) LIKE :subjectPattern ESCAPE '\\' ");
             params.put("subjectPattern", toContainsPattern(criteria.subject()));
         }
 
