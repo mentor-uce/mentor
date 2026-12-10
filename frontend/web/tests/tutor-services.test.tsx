@@ -113,31 +113,24 @@ function renderRoutes(
 }
 
 describe('MyServicesPage', () => {
-  it('lists the services with their status counts and filters them', async () => {
+  it('lists the services and filters them by the search text', async () => {
     renderRoutes('/tutor/services', new TutorServicesMockAdapter());
 
     expect(await screen.findByText('Física II · Mecánica')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Todos (5)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Publicados (4)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ocultos (1)' })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Ocultos (1)' }));
     expect(screen.getByText('Programación · Python')).toBeInTheDocument();
-    expect(screen.queryByText('Física II · Mecánica')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Todos (5)' }));
     fireEvent.change(screen.getByLabelText('Buscar en mis servicios'), { target: { value: 'cálculo' } });
     expect(screen.getByText('Cálculo I · Derivadas')).toBeInTheDocument();
     expect(screen.queryByText('Física II · Mecánica')).not.toBeInTheDocument();
   });
 
-  it('hides and publishes a service', async () => {
+  it('has no publish / hide controls, because the API has no `active` flag', async () => {
     renderRoutes('/tutor/services', new TutorServicesMockAdapter());
     await screen.findByText('Física II · Mecánica');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ocultar Física II · Mecánica' }));
-    expect(await screen.findByRole('button', { name: 'Ocultos (2)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Publicar Física II · Mecánica' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ocultar / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Publicar Física/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ocultos/ })).not.toBeInTheDocument();
   });
 
   it('shows the empty state and goes to the create form', async () => {
@@ -154,7 +147,6 @@ describe('MyServicesPage', () => {
       getMine: (id) => port.getMine(id),
       create: (v) => port.create(v),
       update: (id, v) => port.update(id, v),
-      setActive: (id, a) => port.setActive(id, a),
     };
     renderRoutes('/tutor/services', flaky);
 
@@ -206,7 +198,7 @@ describe('ServiceFormPage', () => {
       meetingPoint: 'Library, floor 2',
       durationMinutes: 60,
       hourlyPriceCents: null,
-      active: true,
+      freeSlotCount: 0,
     });
   });
 
@@ -257,7 +249,6 @@ describe('ServiceFormPage', () => {
       getMine: (id) => port.getMine(id),
       create: () => Promise.reject(new Error('boom')),
       update: (id, v) => port.update(id, v),
-      setActive: (id, a) => port.setActive(id, a),
     };
     renderRoutes('/tutor/services/new', failing);
     await screen.findByLabelText('Materia');
