@@ -4,6 +4,9 @@
 export { PublicHeader } from './PublicHeader';
 export type { PublicHeaderProps } from './PublicHeader';
 
+export { BottomNavigation } from './BottomNavigation';
+export type { BottomNavigationProps } from './BottomNavigation';
+
 export { SidebarNavigation } from './SidebarNavigation';
 export type {
   SidebarNavigationProps,

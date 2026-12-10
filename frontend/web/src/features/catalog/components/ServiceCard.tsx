@@ -43,7 +43,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
         <span className="italic text-slate-500">
           Próximo espacio: {formatNextSlot(service.nextAvailableSlotAt, now)}
         </span>
-        <span className="font-heading text-sm font-bold text-indigo">
+        <span className="shrink-0 whitespace-nowrap font-heading text-sm font-bold text-indigo">
           {isFree || service.hourlyPriceCents === null
             ? 'Gratis'
             : `${formatPriceCents(service.hourlyPriceCents)} / hora`}

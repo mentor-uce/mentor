@@ -8,6 +8,8 @@ export interface SidebarNavItem {
   id: string;
   /** Visible navigation label */
   label: string;
+  /** Shorter label for the mobile bottom bar; falls back to `label`. */
+  shortLabel?: string;
   /** Target route path */
   href: string;
   /** Optional SVG icon element */
