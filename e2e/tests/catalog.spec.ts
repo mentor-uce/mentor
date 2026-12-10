@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { APIResponse } from '@playwright/test';
 import { API_URL, WEB_ORIGIN, expect, test } from './helpers';
 
 // MEN-117: catalog flow against the real API. The seeded tutor.local publishes a service and a
@@ -46,6 +47,15 @@ const slotEnd = new Date(slotDay.getTime() + 60 * 60_000).toISOString().replace(
 
 let serviceId = '';
 let scheduleId = '';
+
+// Spring serializes ProblemDetail extra properties either at the top level or under `properties`,
+// depending on the Jackson setup: accept both and print the whole body when the code is missing.
+async function problemCode(response: APIResponse): Promise<string> {
+  const body = (await response.json()) as { code?: string; properties?: { code?: string } };
+  const code = body.code ?? body.properties?.code;
+  expect(code, `no error code in ${JSON.stringify(body)}`).toBeTruthy();
+  return code as string;
+}
 
 const auth = (token: string) => ({ Origin: WEB_ORIGIN, Authorization: `Bearer ${token}` });
 
@@ -102,7 +112,7 @@ test.describe('Catalog: publish, schedule and find a tutoring service', () => {
       },
     });
     expect(response.status()).toBe(400);
-    expect(((await response.json()) as { code: string }).code).toBe('PAID_BOOKINGS_DISABLED');
+    expect(await problemCode(response)).toBe('PAID_BOOKINGS_DISABLED');
   });
 
   test('the tutor adds a schedule slot to the service', async ({ request, tutorToken }) => {
@@ -127,7 +137,7 @@ test.describe('Catalog: publish, schedule and find a tutoring service', () => {
       data: { serviceId, startsAt: start, endsAt: end },
     });
     expect(response.status()).toBe(409);
-    expect(((await response.json()) as { code: string }).code).toBe('SCHEDULE_OVERLAP');
+    expect(await problemCode(response)).toBe('SCHEDULE_OVERLAP');
   });
 
   test('a student finds the service by subject and modality, with its availability', async ({
@@ -163,7 +173,7 @@ test.describe('Catalog: publish, schedule and find a tutoring service', () => {
   test('invalid paging and an unknown modality return 400', async ({ request, accessToken }) => {
     const tooBig = await request.get(`${API_URL}/api/v1/services`, { headers: auth(accessToken), params: { size: 101 } });
     expect(tooBig.status()).toBe(400);
-    expect(((await tooBig.json()) as { code: string }).code).toBe('VALIDATION_ERROR');
+    expect(await problemCode(tooBig)).toBe('VALIDATION_ERROR');
 
     const badModality = await request.get(`${API_URL}/api/v1/services`, {
       headers: auth(accessToken),
