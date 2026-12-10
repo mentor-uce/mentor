@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
-import org.springframework.http.HttpMethod;
 
 class GlobalExceptionHandlerTests {
 
@@ -32,9 +32,9 @@ class GlobalExceptionHandlerTests {
 
         record SamplePayload(@NotBlank(message = "name is required") String name) { }
 
-        @PostMapping("/validate")
-        String validate(@Valid @RequestBody SamplePayload payload) {
-            return payload.name();
+        @PostMapping(value = "/validate", produces = MediaType.APPLICATION_JSON_VALUE)
+        SamplePayload validate(@Valid @RequestBody SamplePayload payload) {
+            return payload;
         }
 
         @GetMapping("/illegal-arg")
@@ -51,6 +51,7 @@ class GlobalExceptionHandlerTests {
         String notFound() throws NoResourceFoundException {
             throw new NoResourceFoundException(HttpMethod.GET, "/test/errors/not-found", "Resource not found");
         }
+
         @GetMapping("/boom")
         String boom() {
             throw new IllegalStateException("Unexpected database failure");
@@ -83,6 +84,27 @@ class GlobalExceptionHandlerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void returnsNotAcceptableCodeOnUnsupportedAcceptHeader() throws Exception {
+        mockMvc.perform(post("/test/errors/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_XML)
+                        .content("{\"name\":\"Kevin\"}"))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(jsonPath("$.status").value(406))
+                .andExpect(jsonPath("$.code").value("NOT_ACCEPTABLE"));
+    }
+
+    @Test
+    void returnsUnsupportedMediaTypeCodeOnInvalidContentType() throws Exception {
+        mockMvc.perform(post("/test/errors/validate")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("plain text"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
     }
 
     @Test
