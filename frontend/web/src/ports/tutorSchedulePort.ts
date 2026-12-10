@@ -1,14 +1,14 @@
 /**
  * Tutor-side schedule port: the "Mi horario" screen where the tutor adds and removes time slots
- * (MEN-108). The slot shape follows `ScheduleDto` of the F2/F3 contract; MEN-109 swaps the mock
- * adapter for the real schedules endpoints of MEN-106.
+ * (MEN-108). The slot shape follows `ScheduleDto` of the F2/F3 contract and the real schedules
+ * endpoints of MEN-106; the mock adapter stays for Storybook and tests.
  */
 export type TutorSlotStatus = 'AVAILABLE' | 'RESERVED';
 
 export interface TutorSlot {
   readonly id: string;
   readonly serviceId: string;
-  /** Display-only: the real API will join it from the service. */
+  /** Display-only: the API adapter joins it from the tutor's services. */
   readonly serviceTitle: string;
   /** ISO-8601 instant. */
   readonly startsAt: string;
