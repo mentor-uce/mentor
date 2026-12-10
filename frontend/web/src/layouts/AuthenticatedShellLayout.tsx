@@ -26,6 +26,8 @@ export function useIsInsideAuthenticatedShell(): boolean {
 const ROUTE_ITEMS: ReadonlyArray<readonly [prefix: string, itemId: string]> = [
   ['/profile', 'profile'],
   ['/search', 'search'],
+  ['/tutor/services', 'tutor-services'],
+  ['/tutor/schedule', 'tutor-schedule'],
   ['/tutor', 'tutor'],
   ['/admin', 'admin'],
 ];
@@ -33,6 +35,8 @@ const ROUTE_ITEMS: ReadonlyArray<readonly [prefix: string, itemId: string]> = [
 const PAGE_TITLES: Record<string, string> = {
   profile: 'Mi perfil',
   search: 'Buscar tutorías',
+  'tutor-services': 'Mis servicios',
+  'tutor-schedule': 'Mi horario',
   tutor: 'Panel de Tutor',
   admin: 'Panel Administrativo',
 };
@@ -98,6 +102,38 @@ export const AuthenticatedShellLayout: React.FC = () => {
     ];
 
     if (isTutor) {
+      items.push(
+        {
+          id: 'tutor-services',
+          label: 'Mis servicios',
+          shortLabel: 'Servicios',
+          href: '/tutor/services',
+          icon: (
+            <Icon size={18}>
+              <line x1="8" y1="6" x2="21" y2="6" />
+              <line x1="8" y1="12" x2="21" y2="12" />
+              <line x1="8" y1="18" x2="21" y2="18" />
+              <line x1="3" y1="6" x2="3.01" y2="6" />
+              <line x1="3" y1="12" x2="3.01" y2="12" />
+              <line x1="3" y1="18" x2="3.01" y2="18" />
+            </Icon>
+          ),
+        },
+        {
+          id: 'tutor-schedule',
+          label: 'Mi horario',
+          shortLabel: 'Horario',
+          href: '/tutor/schedule',
+          icon: (
+            <Icon size={18}>
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </Icon>
+          ),
+        },
+      );
       items.push({
         id: 'tutor',
         label: 'Panel de Tutor',
