@@ -117,6 +117,23 @@ public class PostgresScheduleRepository implements ScheduleRepository {
     }
 
     @Override
+    public List<ScheduleSlot> findAvailableByServiceId(UUID serviceId, Instant now) {
+        return jdbcClient.sql("""
+                SELECT id, tutor_keycloak_id, service_id, start_at, end_at,
+                       active, created_at, updated_at
+                FROM tutor_schedules
+                WHERE service_id = :serviceId
+                  AND active = TRUE
+                  AND start_at >= :now
+                ORDER BY start_at ASC, id ASC
+                """)
+                .param("serviceId", serviceId)
+                .param("now", Timestamp.from(now))
+                .query(ROW_MAPPER)
+                .list();
+    }
+
+    @Override
     public void deleteById(UUID id) {
         jdbcClient.sql("DELETE FROM tutor_schedules WHERE id = :id")
                 .param("id", id)
