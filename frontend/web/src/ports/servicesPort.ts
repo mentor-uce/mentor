@@ -1,6 +1,7 @@
 /**
  * Tutoring services port (F2/F3 contract, `GET /api/v1/services`).
- * UI code depends on this interface; MEN-115 swaps the mock adapter for the real API.
+ * UI code depends on this interface; the real REST adapter (MEN-115) is the default and the mock
+ * adapter stays for Storybook and tests.
  */
 
 export type ServiceModality = 'VIRTUAL' | 'IN_PERSON';
@@ -69,7 +70,7 @@ export class ServiceNotFoundError extends Error {
 
 /**
  * Service detail port (F2/F3 contract): `GET /services/{serviceId}` and
- * `GET /services/{serviceId}/schedules`. MEN-115 swaps the mock adapter for the real API.
+ * `GET /services/{serviceId}/schedules`, served by the real REST adapter since MEN-115.
  */
 export interface ServiceDetailPort {
   /** Rejects with `ServiceNotFoundError` when the service does not exist. */

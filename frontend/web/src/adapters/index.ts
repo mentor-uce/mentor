@@ -4,6 +4,12 @@
  */
 export { CatalogApiAdapter, catalogApiAdapter } from './catalogApiAdapter';
 export {
+  ServiceDetailApiAdapter,
+  serviceDetailApiAdapter,
+  ServicesApiAdapter,
+  servicesApiAdapter,
+} from './servicesApiAdapter';
+export {
   ServiceDetailMockAdapter,
   serviceDetailMockAdapter,
   ServicesMockAdapter,

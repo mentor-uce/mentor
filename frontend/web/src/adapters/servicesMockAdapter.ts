@@ -38,7 +38,7 @@ function applySort(items: ServiceResponse[], sort?: string): ServiceResponse[] {
 
 /**
  * Mock `ServicesPort` implementation shaped exactly like the API contract.
- * Replaced by the real REST adapter in MEN-115.
+ * The real REST adapter (MEN-115) is the default in the app; this one stays for Storybook and tests.
  */
 export class ServicesMockAdapter implements ServicesPort {
   constructor(
@@ -57,7 +57,7 @@ export const servicesMockAdapter = new ServicesMockAdapter(MOCK_SERVICES, 250);
 
 /**
  * Mock `ServiceDetailPort` shaped exactly like the API contract (404 for unknown ids,
- * empty page for services without slots). Replaced by the real REST adapter in MEN-115.
+ * empty page for services without slots). The real REST adapter (MEN-115) is the default in the app; this one stays for Storybook and tests.
  */
 export class ServiceDetailMockAdapter implements ServiceDetailPort {
   constructor(
