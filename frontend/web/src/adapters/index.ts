@@ -15,6 +15,12 @@ export {
   TutorServicesMockAdapter,
   tutorServicesMockAdapter,
 } from './tutorServicesMockAdapter';
+export {
+  PublicSettingsApiAdapter,
+  publicSettingsApiAdapter,
+  TutorServicesApiAdapter,
+  tutorServicesApiAdapter,
+} from './tutorServicesApiAdapter';
 export { GatewayApiAdapter, gatewayApiAdapter } from './gatewayApiAdapter';
 export {
   SocketIoRealtimeAdapter,
