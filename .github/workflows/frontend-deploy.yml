@@ -95,7 +95,8 @@ jobs:
         if: steps.cfg.outputs.configured == 'true'
         run: |
           if [ -d dist-landing ] && [ -n "$S3_BUCKET_LANDING" ]; then
-            aws s3 sync dist-landing "s3://$S3_BUCKET_LANDING" --delete
+            # downloads/ holds the .exe and APK published by Native builds (MEN-121): keep them.
+            aws s3 sync dist-landing "s3://$S3_BUCKET_LANDING" --delete --exclude "downloads/*"
             if [ -n "$CLOUDFRONT_DISTRIBUTION_LANDING" ]; then
               aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_LANDING" --paths "/*"
             fi
