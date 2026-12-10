@@ -381,4 +381,21 @@ the same ones used by the web deploy. No URL is written in the workflow.
 
 If a required variable is missing, the jobs are skipped with a warning. The APK is
 a debug build signed with the default debug key so it installs on any phone; signed
-release builds and publishing to S3 are handled separately.
+release builds are handled separately.
+
+### Download links (S3)
+
+When both builds succeed, the `publish` job copies them to the landing bucket
+(`S3_BUCKET_LANDING`) under `downloads/` with fixed names, so these links always
+serve the latest QA build:
+
+| File | Link |
+| --- | --- |
+| Windows installer | `<MENTOR_LANDING_URL>/downloads/mentor-windows-setup.exe` |
+| Android APK | `<MENTOR_LANDING_URL>/downloads/mentor-android.apk` |
+| Build info | `<MENTOR_LANDING_URL>/downloads/latest.json` (version, commit, date) |
+
+It uses the same AWS settings as the web deploy (`AWS_REGION`, `AWS_ROLE_ARN`,
+`S3_BUCKET_LANDING`, `CLOUDFRONT_DISTRIBUTION_LANDING`). The landing deploy
+excludes `downloads/` from `aws s3 sync --delete`, so publishing the landing
+page never removes the installers.

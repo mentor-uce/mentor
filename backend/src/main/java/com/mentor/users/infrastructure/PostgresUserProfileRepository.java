@@ -24,7 +24,9 @@ public class PostgresUserProfileRepository implements UserProfileRepository {
     }
     public void upsertProfile(StudentProfile profile) {
         if (database.update("update mentor_users set full_name=?,career=? where keycloak_id=?",
-                profile.fullName(),profile.career(),profile.keycloakId()) == 0) {
+                profile.fullName(),profile.career(),profile.keycloakId()) == 0
+                && database.update("update mentor_users set keycloak_id=?,full_name=?,career=? where lower(email)=lower(?)",
+                profile.keycloakId(),profile.fullName(),profile.career(),profile.email()) == 0) {
             save(profile);
         }
     }

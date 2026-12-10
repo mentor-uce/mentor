@@ -3,6 +3,11 @@ name: Native builds (.exe and APK)
 # Builds the Tauri native apps against the QA environment and uploads them as artifacts:
 #   - desktop: Windows NSIS installer (.exe), runner windows-latest (MEN-119)
 #   - android: debug APK for arm64 devices, runner ubuntu-latest (MEN-120)
+#   - publish: copies both installers to the landing S3 bucket under /downloads/ with fixed
+#     names, so the links below always serve the latest build (MEN-121):
+#       <MENTOR_LANDING_URL>/downloads/mentor-windows-setup.exe
+#       <MENTOR_LANDING_URL>/downloads/mentor-android.apk
+#       <MENTOR_LANDING_URL>/downloads/latest.json  (version, commit and build date)
 #
 # Runs only when a Pull Request is merged (push) into qa, or manually from the Actions tab.
 # Native builds are slow (Rust + Gradle), so they are not part of the Pull Request CI.
@@ -17,6 +22,9 @@ name: Native builds (.exe and APK)
 #     MENTOR_SOCKET_PATH    (optional, defaults to /socket.io)
 #     MENTOR_KEYCLOAK_REALM     (optional, defaults to mentor)
 #     MENTOR_KEYCLOAK_CLIENT_ID (optional, defaults to mentor-web)
+#
+#   The publish job reuses the AWS settings of Frontend deploy (same qa environment):
+#     AWS_REGION, AWS_ROLE_ARN, S3_BUCKET_LANDING, CLOUDFRONT_DISTRIBUTION_LANDING, MENTOR_LANDING_URL
 #
 # If the required variables are missing, each job is skipped with a warning instead of failing.
 # The QA Keycloak client and the backend CORS must allow http://tauri.localhost (see frontend/README.md).
@@ -40,6 +48,8 @@ jobs:
     runs-on: windows-latest
     environment: qa
     timeout-minutes: 60
+    outputs:
+      built: ${{ steps.cfg.outputs.configured }}
     # The qa environment variables are only visible inside a job that declares the environment.
     env:
       VITE_API_BASE_URL: ${{ vars.MENTOR_API_BASE_URL }}
@@ -121,6 +131,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: qa
     timeout-minutes: 60
+    outputs:
+      built: ${{ steps.cfg.outputs.configured }}
     # The qa environment variables are only visible inside a job that declares the environment.
     env:
       VITE_API_BASE_URL: ${{ vars.MENTOR_API_BASE_URL }}
@@ -222,3 +234,118 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  publish:
+    name: Publish installers to S3 (latest)
+    needs: [desktop, android]
+    # Only publish when both installers were built, so the two links always match the same commit.
+    if: needs.desktop.outputs.built == 'true' && needs.android.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    environment: qa
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      S3_BUCKET_LANDING: ${{ vars.S3_BUCKET_LANDING }}
+      CLOUDFRONT_DISTRIBUTION_LANDING: ${{ vars.CLOUDFRONT_DISTRIBUTION_LANDING }}
+      MENTOR_LANDING_URL: ${{ vars.MENTOR_LANDING_URL }}
+      EXE_NAME: mentor-windows-setup.exe
+      APK_NAME: mentor-android.apk
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the AWS configuration
+        id: cfg
+        run: |
+          if [ -z "$AWS_ROLE_ARN" ] || [ -z "$AWS_REGION" ] || [ -z "$S3_BUCKET_LANDING" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::AWS_ROLE_ARN / AWS_REGION / S3_BUCKET_LANDING are not configured in the qa environment yet. Skipping the publish."
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Download the Windows installer
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: mentor-desktop-exe-${{ github.sha }}
+          path: artifacts/desktop
+
+      - name: Download the APK
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: mentor-android-apk-${{ github.sha }}
+          path: artifacts/android
+
+      - name: Prepare the files with fixed names
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          exe="$(find artifacts/desktop -type f -name '*.exe' | head -n 1)"
+          apk="$(find artifacts/android -type f -name '*.apk' | head -n 1)"
+          test -n "$exe" || { echo "::error::No .exe found in the desktop artifact."; exit 1; }
+          test -n "$apk" || { echo "::error::No .apk found in the android artifact."; exit 1; }
+          mkdir -p downloads
+          cp "$exe" "downloads/$EXE_NAME"
+          cp "$apk" "downloads/$APK_NAME"
+          # Small manifest so anyone can check which build the fixed links are serving.
+          jq -n \
+            --arg version "$(jq -r .version frontend/src-tauri/tauri.conf.json)" \
+            --arg commit "$GITHUB_SHA" \
+            --arg builtAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg exe "$EXE_NAME" --argjson exeSize "$(stat -c %s "downloads/$EXE_NAME")" \
+            --arg apk "$APK_NAME" --argjson apkSize "$(stat -c %s "downloads/$APK_NAME")" \
+            '{version: $version, commit: $commit, builtAt: $builtAt,
+              windows: {file: $exe, bytes: $exeSize}, android: {file: $apk, bytes: $apkSize}}' \
+            > downloads/latest.json
+          cat downloads/latest.json
+          ls -lh downloads
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.cfg.outputs.configured == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload to S3 (overwrites the previous version)
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          # no-cache makes browsers and CloudFront revalidate, so the fixed link serves the new file.
+          aws s3 cp "downloads/$EXE_NAME" "s3://$S3_BUCKET_LANDING/downloads/$EXE_NAME" \
+            --content-type "application/vnd.microsoft.portable-executable" \
+            --content-disposition "attachment; filename=\"$EXE_NAME\"" \
+            --cache-control "no-cache"
+          aws s3 cp "downloads/$APK_NAME" "s3://$S3_BUCKET_LANDING/downloads/$APK_NAME" \
+            --content-type "application/vnd.android.package-archive" \
+            --content-disposition "attachment; filename=\"$APK_NAME\"" \
+            --cache-control "no-cache"
+          aws s3 cp downloads/latest.json "s3://$S3_BUCKET_LANDING/downloads/latest.json" \
+            --content-type "application/json" \
+            --cache-control "no-cache"
+          if [ -n "$CLOUDFRONT_DISTRIBUTION_LANDING" ]; then
+            aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_LANDING" --paths "/downloads/*"
+          fi
+
+      - name: Check the public links
+        if: steps.cfg.outputs.configured == 'true' && env.MENTOR_LANDING_URL != ''
+        run: |
+          base="${MENTOR_LANDING_URL%/}/downloads"
+          # The CloudFront invalidation takes a moment, so retry for up to 5 minutes.
+          for attempt in $(seq 1 30); do
+            commit="$(curl -fsS "$base/latest.json" | jq -r .commit || true)"
+            if [ "$commit" = "$GITHUB_SHA" ]; then break; fi
+            echo "latest.json still serves '$commit', waiting ($attempt/30)..."
+            sleep 10
+          done
+          test "$commit" = "$GITHUB_SHA" || { echo "::error::$base/latest.json does not serve this build."; exit 1; }
+          curl -fsSI "$base/$EXE_NAME" > /dev/null
+          curl -fsSI "$base/$APK_NAME" > /dev/null
+          {
+            echo "### Download links (latest QA build)"
+            echo "- Windows: $base/$EXE_NAME"
+            echo "- Android: $base/$APK_NAME"
+          } >> "$GITHUB_STEP_SUMMARY"

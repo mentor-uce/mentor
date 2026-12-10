@@ -145,6 +145,45 @@ class TutorRoleHttpTests {
     }
 
     @Test
+    void putUsersMeSupportsRealmSeedUsersWithExampleInvalidEmail() throws Exception {
+        when(profiles.findByKeycloakId("tutor-1"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new StudentProfile(
+                        "tutor-1", "tutor.example.invalid@uce.edu.ec", "Local Tutor QA", "Sistemas", Instant.now()
+                )));
+
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject("tutor-1")
+                .claim("email", "tutor@example.invalid")
+                .claim("email_verified", true)
+                .build();
+
+        var auth = new UsernamePasswordAuthenticationToken(
+                jwt,
+                "token",
+                List.of(new SimpleGrantedAuthority("ROLE_TUTOR"))
+        );
+        SecurityContextHolder.getContext().setAuthentication(auth);
+
+        try {
+            mockMvc.perform(put("/api/v1/users/me")
+                            .principal(auth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"fullName\":\"Local Tutor QA\",\"career\":\"Sistemas\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value("tutor-1"))
+                    .andExpect(jsonPath("$.email").value("tutor@example.invalid"))
+                    .andExpect(jsonPath("$.fullName").value("Local Tutor QA"))
+                    .andExpect(jsonPath("$.career").value("Sistemas"));
+
+            verify(profiles).upsertProfile(any(StudentProfile.class));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
     void putUsersMeRejectsTrimmedNameShorterThan3CharactersWithValidationError() throws Exception {
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "RS256")
