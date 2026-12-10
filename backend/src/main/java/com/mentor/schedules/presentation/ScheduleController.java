@@ -74,8 +74,9 @@ public class ScheduleController {
                             )
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Invalid duration (INVALID_SLOT_DURATION), time order, or past startsAt (SLOT_IN_PAST)"),
-            @ApiResponse(responseCode = "403", description = "Only TUTOR users can create schedules"),
+            @ApiResponse(responseCode = "400", description = "Missing serviceId, invalid duration (INVALID_SLOT_DURATION), time order, or past startsAt (SLOT_IN_PAST)"),
+            @ApiResponse(responseCode = "403", description = "Only TUTOR service owners can create schedules"),
+            @ApiResponse(responseCode = "404", description = "Referenced service not found"),
             @ApiResponse(responseCode = "409", description = "Schedule slot overlaps with an existing slot (SCHEDULE_OVERLAP)")
     })
     public ResponseEntity<ScheduleResponse> create(
@@ -151,7 +152,8 @@ public class ScheduleController {
 
     @Schema(description = "Payload to create a UTC availability schedule slot")
     public record CreateScheduleRequest(
-            @Schema(example = "550e8400-e29b-41d4-a716-446655440000", nullable = true) UUID serviceId,
+            @Schema(example = "550e8400-e29b-41d4-a716-446655440000", requiredMode = Schema.RequiredMode.REQUIRED)
+            UUID serviceId,
             @Schema(example = "2026-12-10T15:00:00Z") Instant startsAt,
             @Schema(example = "2026-12-10T16:00:00Z") Instant endsAt
     ) { }

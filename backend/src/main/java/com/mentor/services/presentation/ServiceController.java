@@ -1,5 +1,7 @@
 package com.mentor.services.presentation;
 
+import com.mentor.schedules.application.GetServiceSchedulesUseCase;
+import com.mentor.schedules.application.ScheduleResponse;
 import com.mentor.services.application.CreateServiceUseCase;
 import com.mentor.services.application.GetServicesUseCase;
 import com.mentor.services.application.PageDto;
@@ -7,6 +9,7 @@ import com.mentor.services.application.ServiceResponse;
 import com.mentor.services.application.UpdateServiceUseCase;
 import com.mentor.services.domain.ServiceModality;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -14,6 +17,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -39,15 +43,18 @@ public class ServiceController {
     private final CreateServiceUseCase createServiceUseCase;
     private final UpdateServiceUseCase updateServiceUseCase;
     private final GetServicesUseCase getServicesUseCase;
+    private final GetServiceSchedulesUseCase getServiceSchedulesUseCase;
 
     public ServiceController(
             CreateServiceUseCase createServiceUseCase,
             UpdateServiceUseCase updateServiceUseCase,
-            GetServicesUseCase getServicesUseCase
+            GetServicesUseCase getServicesUseCase,
+            GetServiceSchedulesUseCase getServiceSchedulesUseCase
     ) {
         this.createServiceUseCase = createServiceUseCase;
         this.updateServiceUseCase = updateServiceUseCase;
         this.getServicesUseCase = getServicesUseCase;
+        this.getServiceSchedulesUseCase = getServiceSchedulesUseCase;
     }
 
     @PostMapping
@@ -209,6 +216,24 @@ public class ServiceController {
         return getServicesUseCase.getById(id);
     }
 
+    @GetMapping("/{id}/schedules")
+    @Operation(
+            summary = "List available schedules for a service",
+            description = "Returns future AVAILABLE schedule slots for the specified tutoring service, ordered by startsAt then id."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Available schedules returned"),
+            @ApiResponse(responseCode = "400", description = "Invalid pagination parameters"),
+            @ApiResponse(responseCode = "404", description = "Service not found")
+    })
+    public PageDto<ScheduleResponse> listSchedules(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return getServiceSchedulesUseCase.execute(id, page, size);
+    }
+
     @GetMapping("/mine")
     @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "List services created by the authenticated tutor")
@@ -221,12 +246,46 @@ public class ServiceController {
     }
 
     @GetMapping
-    @Operation(summary = "List active tutoring services")
+    @Operation(
+            summary = "Search active tutoring services",
+            description = "Lists active tutoring services with optional text search, subject, modality, price range, availability window, sorting, and pagination."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Services page returned"),
+            @ApiResponse(responseCode = "400", description = "Invalid filter, sort, or pagination parameters")
+    })
     public PageDto<ServiceResponse> list(
+            @Parameter(description = "Free-text search across title, subject, and description")
+            @RequestParam(required = false) String q,
+            @Parameter(description = "Case-insensitive substring filter on subject")
+            @RequestParam(required = false) String subject,
+            @Parameter(description = "Service modality filter (VIRTUAL or IN_PERSON)")
+            @RequestParam(required = false) String modality,
+            @Parameter(description = "Minimum total session price in USD cents")
+            @RequestParam(required = false) Integer minPriceCents,
+            @Parameter(description = "Maximum total session price in USD cents")
+            @RequestParam(required = false) Integer maxPriceCents,
+            @Parameter(description = "Filter services with available slots starting at or after this UTC ISO-8601 instant")
+            @RequestParam(required = false) Instant availableFrom,
+            @Parameter(description = "Filter services with available slots starting at or before this UTC ISO-8601 instant")
+            @RequestParam(required = false) Instant availableTo,
+            @Parameter(description = "Sort criteria (e.g. createdAt,desc, title,asc, sessionPriceCents,asc, nextAvailableSlotAt,asc)")
+            @RequestParam(defaultValue = "createdAt,desc") String sort,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
+            @RequestParam(defaultValue = "20") int size
     ) {
-        return getServicesUseCase.getAllActive(page, size);
+        return getServicesUseCase.searchActive(
+                q,
+                subject,
+                modality,
+                minPriceCents,
+                maxPriceCents,
+                availableFrom,
+                availableTo,
+                sort,
+                page,
+                size
+        );
     }
 
     private static List<String> extractRoles(Authentication authentication) {

@@ -56,6 +56,7 @@ public class ScheduleSlot {
             Instant endAt,
             Instant now
     ) {
+        Objects.requireNonNull(serviceId, "serviceId must not be null");
         Objects.requireNonNull(startAt, "startAt must not be null");
         Objects.requireNonNull(now, "now must not be null");
         if (startAt.isBefore(now)) {

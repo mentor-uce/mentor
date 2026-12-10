@@ -11,5 +11,6 @@ public interface ScheduleRepository {
     Optional<ScheduleSlot> findById(UUID id);
     List<ScheduleSlot> findActiveByTutorAndRange(String tutorKeycloakId, Instant startAt, Instant endAt);
     List<ScheduleSlot> findActiveByTutorKeycloakId(String tutorKeycloakId);
+    List<ScheduleSlot> findAvailableByServiceId(UUID serviceId, Instant now);
     void deleteById(UUID id);
 }

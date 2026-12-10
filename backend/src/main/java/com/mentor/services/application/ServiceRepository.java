@@ -10,4 +10,5 @@ public interface ServiceRepository {
     Optional<TutorService> findById(UUID id);
     List<TutorService> findAllByTutorKeycloakId(String tutorKeycloakId);
     List<TutorService> findAllActive();
+    List<TutorService> searchActive(ServiceSearchCriteria criteria);
 }

@@ -1,13 +1,17 @@
 package com.mentor.services.infrastructure;
 
 import com.mentor.services.application.ServiceRepository;
+import com.mentor.services.application.ServiceSearchCriteria;
 import com.mentor.services.domain.ServiceModality;
 import com.mentor.services.domain.TutorService;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.RowMapper;
@@ -127,10 +131,110 @@ public class PostgresServiceRepository implements ServiceRepository {
                        created_at, updated_at
                 FROM mentor_services
                 WHERE active = TRUE
-                ORDER BY created_at DESC
+                ORDER BY created_at DESC, id ASC
                 """)
                 .query(ROW_MAPPER)
                 .list();
+    }
+
+    @Override
+    public List<TutorService> searchActive(ServiceSearchCriteria criteria) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT id, tutor_keycloak_id, title, subject, description, modality,
+                       meeting_point, hourly_price_cents, duration_minutes, active,
+                       created_at, updated_at
+                FROM mentor_services
+                WHERE active = TRUE
+                """);
+
+        Map<String, Object> params = new LinkedHashMap<>();
+
+        if (criteria.query() != null) {
+            sql.append("""
+                    AND (
+                        LOWER(title) LIKE :queryPattern ESCAPE '\\'
+                        OR LOWER(subject) LIKE :queryPattern ESCAPE '\\'
+                        OR LOWER(description) LIKE :queryPattern ESCAPE '\\'
+                    )
+                    """);
+            params.put("queryPattern", toContainsPattern(criteria.query()));
+        }
+
+        if (criteria.subject() != null) {
+            sql.append(" AND LOWER(subject) LIKE :subjectPattern ESCAPE '\\\\' ");
+            params.put("subjectPattern", toContainsPattern(criteria.subject()));
+        }
+
+        if (criteria.modality() != null) {
+            sql.append(" AND modality = :modality ");
+            params.put("modality", criteria.modality().name());
+        }
+
+        String sessionPriceExpr = "ROUND((hourly_price_cents::numeric * duration_minutes) / 60.0)";
+        if (criteria.minPriceCents() != null) {
+            sql.append(" AND ").append(sessionPriceExpr).append(" >= :minPriceCents ");
+            params.put("minPriceCents", criteria.minPriceCents());
+        }
+
+        if (criteria.maxPriceCents() != null) {
+            sql.append(" AND ").append(sessionPriceExpr).append(" <= :maxPriceCents ");
+            params.put("maxPriceCents", criteria.maxPriceCents());
+        }
+
+        if (criteria.availableFrom() != null || criteria.availableTo() != null) {
+            sql.append("""
+                    AND EXISTS (
+                        SELECT 1
+                        FROM tutor_schedules ts
+                        WHERE ts.service_id = mentor_services.id
+                          AND ts.active = TRUE
+                          AND ts.start_at >= :now
+                    """);
+            params.put("now", Timestamp.from(criteria.now()));
+            if (criteria.availableFrom() != null) {
+                sql.append(" AND ts.start_at >= :availableFrom ");
+                params.put("availableFrom", Timestamp.from(criteria.availableFrom()));
+            }
+            if (criteria.availableTo() != null) {
+                sql.append(" AND ts.start_at <= :availableTo ");
+                params.put("availableTo", Timestamp.from(criteria.availableTo()));
+            }
+            sql.append(") ");
+        }
+
+        sql.append(" ORDER BY ").append(resolveOrderBy(criteria.sort())).append(", id ASC");
+
+        JdbcClient.StatementSpec statement = jdbcClient.sql(sql.toString());
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            statement = statement.param(entry.getKey(), entry.getValue());
+        }
+        return statement.query(ROW_MAPPER).list();
+    }
+
+    private static String toContainsPattern(String raw) {
+        String escaped = raw.toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escaped + "%";
+    }
+
+    private static String resolveOrderBy(String sort) {
+        if (sort == null || sort.isBlank()) {
+            return "created_at DESC";
+        }
+        return switch (sort) {
+            case "createdAt,asc" -> "created_at ASC";
+            case "title,asc" -> "LOWER(title) ASC";
+            case "title,desc" -> "LOWER(title) DESC";
+            case "subject,asc" -> "LOWER(subject) ASC";
+            case "subject,desc" -> "LOWER(subject) DESC";
+            case "sessionPriceCents,asc" -> "ROUND((hourly_price_cents::numeric * duration_minutes) / 60.0) ASC";
+            case "sessionPriceCents,desc" -> "ROUND((hourly_price_cents::numeric * duration_minutes) / 60.0) DESC";
+            case "hourlyPriceCents,asc" -> "hourly_price_cents ASC";
+            case "hourlyPriceCents,desc" -> "hourly_price_cents DESC";
+            default -> "created_at DESC";
+        };
     }
 
     public String findTutorFullName(String tutorKeycloakId) {
