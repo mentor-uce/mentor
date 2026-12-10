@@ -354,3 +354,31 @@ $env:MENTOR_ANDROID_KEY_PASSWORD = "<key password>"
  
 `frontend/.env.example` lists the placeholders. Keystores (`*.jks`, `*.keystore`), packages (`*.apk`, `*.aab`) and `.env.*` files are ignored by Git; never commit them. In CI, store the values as repository secrets.
  
+## CI Native Builds
+
+`.github/workflows/native-build.yml` builds the Windows installer and the Android
+APK against QA every time a Pull Request is merged into `qa`. It can also be started
+by hand from **Actions > Native builds (.exe and APK) > Run workflow**.
+
+| Job | Runner | Command | Artifact |
+| --- | --- | --- | --- |
+| `desktop` | `windows-latest` | `npm --prefix frontend run desktop:build` | `mentor-desktop-exe-<commit>` (NSIS `.exe`) |
+| `android` | `ubuntu-latest` | `npm --prefix frontend run android:build:debug -- --target aarch64` | `mentor-android-apk-<commit>` (arm64 debug `.apk`) |
+
+Download the files from the run summary page. They are kept for 7 days.
+
+The endpoints come from the `qa` environment variables (Settings > Environments > qa),
+the same ones used by the web deploy. No URL is written in the workflow.
+
+| Variable | Required | Default |
+| --- | --- | --- |
+| `MENTOR_API_BASE_URL` | Yes | |
+| `MENTOR_KEYCLOAK_URL` | Yes | |
+| `MENTOR_SOCKET_ORIGIN` | No | Origin of `MENTOR_API_BASE_URL` |
+| `MENTOR_SOCKET_PATH` | No | `/socket.io` |
+| `MENTOR_KEYCLOAK_REALM` | No | `mentor` |
+| `MENTOR_KEYCLOAK_CLIENT_ID` | No | `mentor-web` |
+
+If a required variable is missing, the jobs are skipped with a warning. The APK is
+a debug build signed with the default debug key so it installs on any phone; signed
+release builds and publishing to S3 are handled separately.
