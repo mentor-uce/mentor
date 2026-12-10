@@ -1,0 +1,351 @@
+name: Native builds (.exe and APK)
+
+# Builds the Tauri native apps against the QA environment and uploads them as artifacts:
+#   - desktop: Windows NSIS installer (.exe), runner windows-latest (MEN-119)
+#   - android: debug APK for arm64 devices, runner ubuntu-latest (MEN-120)
+#   - publish: copies both installers to the landing S3 bucket under /downloads/ with fixed
+#     names, so the links below always serve the latest build (MEN-121):
+#       <MENTOR_LANDING_URL>/downloads/mentor-windows-setup.exe
+#       <MENTOR_LANDING_URL>/downloads/mentor-android.apk
+#       <MENTOR_LANDING_URL>/downloads/latest.json  (version, commit and build date)
+#
+# Runs only when a Pull Request is merged (push) into qa, or manually from the Actions tab.
+# Native builds are slow (Rust + Gradle), so they are not part of the Pull Request CI.
+#
+# The endpoints are public settings bundled into the apps. They are read from the "qa"
+# environment, the same variables that Frontend deploy already uses, so nothing is hardcoded:
+#
+#   Variables (Settings > Environments > qa > Environment variables):
+#     MENTOR_API_BASE_URL   (required, e.g. https://<api host>/api/v1)
+#     MENTOR_KEYCLOAK_URL   (required)
+#     MENTOR_SOCKET_ORIGIN  (optional, defaults to the origin of MENTOR_API_BASE_URL)
+#     MENTOR_SOCKET_PATH    (optional, defaults to /socket.io)
+#     MENTOR_KEYCLOAK_REALM     (optional, defaults to mentor)
+#     MENTOR_KEYCLOAK_CLIENT_ID (optional, defaults to mentor-web)
+#
+#   The publish job reuses the AWS settings of Frontend deploy (same qa environment):
+#     AWS_REGION, AWS_ROLE_ARN, S3_BUCKET_LANDING, CLOUDFRONT_DISTRIBUTION_LANDING, MENTOR_LANDING_URL
+#
+# If the required variables are missing, each job is skipped with a warning instead of failing.
+# The QA Keycloak client and the backend CORS must allow http://tauri.localhost (see frontend/README.md).
+
+on:
+  push:
+    branches: [qa]
+    paths: ['frontend/**', '.github/workflows/native-build.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: native-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Windows desktop (.exe)
+    runs-on: windows-latest
+    environment: qa
+    timeout-minutes: 60
+    outputs:
+      built: ${{ steps.cfg.outputs.configured }}
+    # The qa environment variables are only visible inside a job that declares the environment.
+    env:
+      VITE_API_BASE_URL: ${{ vars.MENTOR_API_BASE_URL }}
+      VITE_KEYCLOAK_URL: ${{ vars.MENTOR_KEYCLOAK_URL }}
+      VITE_KEYCLOAK_REALM: ${{ vars.MENTOR_KEYCLOAK_REALM || 'mentor' }}
+      VITE_KEYCLOAK_CLIENT_ID: ${{ vars.MENTOR_KEYCLOAK_CLIENT_ID || 'mentor-web' }}
+      VITE_SOCKET_ORIGIN: ${{ vars.MENTOR_SOCKET_ORIGIN }}
+      VITE_SOCKET_PATH: ${{ vars.MENTOR_SOCKET_PATH || '/socket.io' }}
+      # Git Bash on Windows rewrites values that look like POSIX paths (/socket.io) when it starts
+      # a native program. Keep the Socket.IO path as it is.
+      MSYS2_ENV_CONV_EXCL: VITE_SOCKET_PATH
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the QA endpoints
+        id: cfg
+        run: |
+          if [ -z "$VITE_API_BASE_URL" ] || [ -z "$VITE_KEYCLOAK_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::MENTOR_API_BASE_URL / MENTOR_KEYCLOAK_URL are not configured in the qa environment yet. Skipping the desktop build."
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+          # Socket.IO runs on the API host unless a different origin is configured.
+          if [ -z "$VITE_SOCKET_ORIGIN" ]; then
+            echo "VITE_SOCKET_ORIGIN=$(node -e 'console.log(new URL(process.env.VITE_API_BASE_URL).origin)')" >> "$GITHUB_ENV"
+          fi
+
+      - name: Set up Node.js 20
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            frontend/web/package-lock.json
+
+      - name: Set up Rust (stable)
+        if: steps.cfg.outputs.configured == 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        if: steps.cfg.outputs.configured == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: frontend/src-tauri -> target
+
+      - name: Install dependencies
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix frontend/web
+
+      - name: Run the native build tests
+        if: steps.cfg.outputs.configured == 'true'
+        # Run from frontend/ so bash expands the glob; Windows runners do not expand it inside node.
+        working-directory: frontend
+        run: node --test tests/*.test.mjs
+
+      - name: Build the Windows installer
+        if: steps.cfg.outputs.configured == 'true'
+        run: npm --prefix frontend run desktop:build
+
+      - name: Upload the Windows installer
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mentor-desktop-exe-${{ github.sha }}
+          path: frontend/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: Android (arm64 APK)
+    runs-on: ubuntu-latest
+    environment: qa
+    timeout-minutes: 60
+    outputs:
+      built: ${{ steps.cfg.outputs.configured }}
+    # The qa environment variables are only visible inside a job that declares the environment.
+    env:
+      VITE_API_BASE_URL: ${{ vars.MENTOR_API_BASE_URL }}
+      VITE_KEYCLOAK_URL: ${{ vars.MENTOR_KEYCLOAK_URL }}
+      VITE_KEYCLOAK_REALM: ${{ vars.MENTOR_KEYCLOAK_REALM || 'mentor' }}
+      VITE_KEYCLOAK_CLIENT_ID: ${{ vars.MENTOR_KEYCLOAK_CLIENT_ID || 'mentor-web' }}
+      VITE_SOCKET_ORIGIN: ${{ vars.MENTOR_SOCKET_ORIGIN }}
+      VITE_SOCKET_PATH: ${{ vars.MENTOR_SOCKET_PATH || '/socket.io' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the QA endpoints
+        id: cfg
+        run: |
+          if [ -z "$VITE_API_BASE_URL" ] || [ -z "$VITE_KEYCLOAK_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::MENTOR_API_BASE_URL / MENTOR_KEYCLOAK_URL are not configured in the qa environment yet. Skipping the Android build."
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+          # Socket.IO runs on the API host unless a different origin is configured.
+          if [ -z "$VITE_SOCKET_ORIGIN" ]; then
+            echo "VITE_SOCKET_ORIGIN=$(node -e 'console.log(new URL(process.env.VITE_API_BASE_URL).origin)')" >> "$GITHUB_ENV"
+          fi
+
+      - name: Set up Node.js 20
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            frontend/web/package-lock.json
+
+      - name: Set up Java 21
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            frontend/src-tauri/gen/android/*.gradle*
+            frontend/src-tauri/gen/android/**/gradle-wrapper.properties
+
+      - name: Set up the Android SDK
+        if: steps.cfg.outputs.configured == 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          # The default package list asks for "tools", which no longer exists in the SDK repository
+          # and makes sdkmanager exit with code 1. The runner already ships the SDK platforms and
+          # build tools, and Gradle downloads any missing one once the licenses are accepted.
+          packages: platform-tools
+
+      - name: Point Tauri to the Android NDK
+        if: steps.cfg.outputs.configured == 'true'
+        # The runner image ships a recent NDK; Tauri finds it through NDK_HOME.
+        run: |
+          test -d "$ANDROID_NDK_LATEST_HOME"
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+
+      - name: Set up Rust (stable, arm64 Android target)
+        if: steps.cfg.outputs.configured == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust build
+        if: steps.cfg.outputs.configured == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: frontend/src-tauri -> target
+
+      - name: Install dependencies
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix frontend/web
+
+      - name: Run the native build tests
+        if: steps.cfg.outputs.configured == 'true'
+        # Run from frontend/ so bash expands the glob; Windows runners do not expand it inside node.
+        working-directory: frontend
+        run: node --test tests/*.test.mjs
+
+      - name: Build the debug APK (arm64 only)
+        if: steps.cfg.outputs.configured == 'true'
+        # Only arm64 (physical phones): the universal debug APK with every ABI is over 600 MB.
+        # The debug build is signed with the default Android debug key, so it installs on any device.
+        run: npm --prefix frontend run android:build:debug -- --target aarch64
+
+      - name: Upload the APK
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mentor-android-apk-${{ github.sha }}
+          path: frontend/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish installers to S3 (latest)
+    needs: [desktop, android]
+    # Only publish when both installers were built, so the two links always match the same commit.
+    if: needs.desktop.outputs.built == 'true' && needs.android.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    environment: qa
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      S3_BUCKET_LANDING: ${{ vars.S3_BUCKET_LANDING }}
+      CLOUDFRONT_DISTRIBUTION_LANDING: ${{ vars.CLOUDFRONT_DISTRIBUTION_LANDING }}
+      MENTOR_LANDING_URL: ${{ vars.MENTOR_LANDING_URL }}
+      EXE_NAME: mentor-windows-setup.exe
+      APK_NAME: mentor-android.apk
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the AWS configuration
+        id: cfg
+        run: |
+          if [ -z "$AWS_ROLE_ARN" ] || [ -z "$AWS_REGION" ] || [ -z "$S3_BUCKET_LANDING" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::AWS_ROLE_ARN / AWS_REGION / S3_BUCKET_LANDING are not configured in the qa environment yet. Skipping the publish."
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Download the Windows installer
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: mentor-desktop-exe-${{ github.sha }}
+          path: artifacts/desktop
+
+      - name: Download the APK
+        if: steps.cfg.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: mentor-android-apk-${{ github.sha }}
+          path: artifacts/android
+
+      - name: Prepare the files with fixed names
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          exe="$(find artifacts/desktop -type f -name '*.exe' | head -n 1)"
+          apk="$(find artifacts/android -type f -name '*.apk' | head -n 1)"
+          test -n "$exe" || { echo "::error::No .exe found in the desktop artifact."; exit 1; }
+          test -n "$apk" || { echo "::error::No .apk found in the android artifact."; exit 1; }
+          mkdir -p downloads
+          cp "$exe" "downloads/$EXE_NAME"
+          cp "$apk" "downloads/$APK_NAME"
+          # Small manifest so anyone can check which build the fixed links are serving.
+          jq -n \
+            --arg version "$(jq -r .version frontend/src-tauri/tauri.conf.json)" \
+            --arg commit "$GITHUB_SHA" \
+            --arg builtAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg exe "$EXE_NAME" --argjson exeSize "$(stat -c %s "downloads/$EXE_NAME")" \
+            --arg apk "$APK_NAME" --argjson apkSize "$(stat -c %s "downloads/$APK_NAME")" \
+            '{version: $version, commit: $commit, builtAt: $builtAt,
+              windows: {file: $exe, bytes: $exeSize}, android: {file: $apk, bytes: $apkSize}}' \
+            > downloads/latest.json
+          cat downloads/latest.json
+          ls -lh downloads
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.cfg.outputs.configured == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload to S3 (overwrites the previous version)
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          # no-cache makes browsers and CloudFront revalidate, so the fixed link serves the new file.
+          aws s3 cp "downloads/$EXE_NAME" "s3://$S3_BUCKET_LANDING/downloads/$EXE_NAME" \
+            --content-type "application/vnd.microsoft.portable-executable" \
+            --content-disposition "attachment; filename=\"$EXE_NAME\"" \
+            --cache-control "no-cache"
+          aws s3 cp "downloads/$APK_NAME" "s3://$S3_BUCKET_LANDING/downloads/$APK_NAME" \
+            --content-type "application/vnd.android.package-archive" \
+            --content-disposition "attachment; filename=\"$APK_NAME\"" \
+            --cache-control "no-cache"
+          aws s3 cp downloads/latest.json "s3://$S3_BUCKET_LANDING/downloads/latest.json" \
+            --content-type "application/json" \
+            --cache-control "no-cache"
+          if [ -n "$CLOUDFRONT_DISTRIBUTION_LANDING" ]; then
+            aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_LANDING" --paths "/downloads/*"
+          fi
+
+      - name: Check the public links
+        if: steps.cfg.outputs.configured == 'true' && env.MENTOR_LANDING_URL != ''
+        run: |
+          base="${MENTOR_LANDING_URL%/}/downloads"
+          # The CloudFront invalidation takes a moment, so retry for up to 5 minutes.
+          for attempt in $(seq 1 30); do
+            commit="$(curl -fsS "$base/latest.json" | jq -r .commit || true)"
+            if [ "$commit" = "$GITHUB_SHA" ]; then break; fi
+            echo "latest.json still serves '$commit', waiting ($attempt/30)..."
+            sleep 10
+          done
+          test "$commit" = "$GITHUB_SHA" || { echo "::error::$base/latest.json does not serve this build."; exit 1; }
+          curl -fsSI "$base/$EXE_NAME" > /dev/null
+          curl -fsSI "$base/$APK_NAME" > /dev/null
+          {
+            echo "### Download links (latest QA build)"
+            echo "- Windows: $base/$EXE_NAME"
+            echo "- Android: $base/$APK_NAME"
+          } >> "$GITHUB_STEP_SUMMARY"
