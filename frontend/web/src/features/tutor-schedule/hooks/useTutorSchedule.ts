@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { tutorScheduleMockAdapter } from '@/adapters';
+import { tutorScheduleApiAdapter } from '@/adapters';
 import type { NewSlotValues, TutorSchedulePort, TutorSlot } from '@/ports';
 import { addDays } from '../model/scheduleWeek';
 
@@ -11,7 +11,7 @@ export const tutorScheduleKeys = {
 /** Slots of the week starting at `weekStart` (Monday 00:00 local). */
 export function useWeekSlotsQuery(
   weekStart: Date,
-  port: TutorSchedulePort = tutorScheduleMockAdapter,
+  port: TutorSchedulePort = tutorScheduleApiAdapter,
 ) {
   return useQuery<TutorSlot[], Error>({
     queryKey: tutorScheduleKeys.week(weekStart),
@@ -20,7 +20,7 @@ export function useWeekSlotsQuery(
   });
 }
 
-export function useAddSlotMutation(port: TutorSchedulePort = tutorScheduleMockAdapter) {
+export function useAddSlotMutation(port: TutorSchedulePort = tutorScheduleApiAdapter) {
   const client = useQueryClient();
   return useMutation<TutorSlot, Error, NewSlotValues>({
     mutationFn: (values) => port.add(values),
@@ -28,7 +28,7 @@ export function useAddSlotMutation(port: TutorSchedulePort = tutorScheduleMockAd
   });
 }
 
-export function useRemoveSlotMutation(port: TutorSchedulePort = tutorScheduleMockAdapter) {
+export function useRemoveSlotMutation(port: TutorSchedulePort = tutorScheduleApiAdapter) {
   const client = useQueryClient();
   return useMutation<void, Error, string>({
     mutationFn: (slotId) => port.remove(slotId),
