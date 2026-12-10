@@ -22,4 +22,10 @@ public class PostgresUserProfileRepository implements UserProfileRepository {
         return database.query("select keycloak_id,email,full_name,career,created_at from mentor_users where keycloak_id=?",
                 (row,index)->new StudentProfile(row.getString(1),row.getString(2),row.getString(3),row.getString(4),row.getTimestamp(5).toInstant()),subject).stream().findFirst();
     }
+    public void upsertProfile(StudentProfile profile) {
+        if (database.update("update mentor_users set full_name=?,career=? where keycloak_id=?",
+                profile.fullName(),profile.career(),profile.keycloakId()) == 0) {
+            save(profile);
+        }
+    }
 }

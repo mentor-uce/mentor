@@ -10,8 +10,10 @@ export const REALM = process.env.KEYCLOAK_REALM ?? 'mentor';
 export const CLIENT_ID = 'mentor-web';
 
 export const TEST_USER = 'student.local';
-// Throwaway value from scripts/ci/ci.env (the workflow exports it before running the tests).
+export const TUTOR_USER = 'tutor.local';
+// Throwaway values from scripts/ci/ci.env (the workflow exports them before running the tests).
 const TEST_PASSWORD = process.env.MENTOR_TEST_STUDENT_PASSWORD;
+const TUTOR_PASSWORD = process.env.MENTOR_TEST_TUTOR_PASSWORD;
 
 const base64Url = (data: Buffer): string => data.toString('base64url');
 
@@ -20,9 +22,14 @@ const base64Url = (data: Buffer): string => data.toString('base64url');
  * the Keycloak form is filled in, the redirect back to the web app is captured, and the
  * code is exchanged for an access token with the code verifier. Returns the access token.
  */
-export async function loginWithPkce(browser: Browser, request: APIRequestContext): Promise<string> {
-  if (!TEST_PASSWORD) {
-    throw new Error('MENTOR_TEST_STUDENT_PASSWORD is not set. Run with: set -a; source scripts/ci/ci.env; set +a');
+export async function loginWithPkce(
+  browser: Browser,
+  request: APIRequestContext,
+  username: string = TEST_USER,
+  password: string | undefined = TEST_PASSWORD,
+): Promise<string> {
+  if (!password) {
+    throw new Error(`No password for ${username}. Run with: set -a; source scripts/ci/ci.env; set +a`);
   }
 
   const verifier = base64Url(randomBytes(48));
@@ -66,8 +73,8 @@ export async function loginWithPkce(browser: Browser, request: APIRequestContext
     });
 
     await page.goto(authUrl.toString());
-    await page.locator('#username').fill(TEST_USER);
-    await page.locator('#password').fill(TEST_PASSWORD);
+    await page.locator('#username').fill(username);
+    await page.locator('#password').fill(password);
     await page.locator('#kc-login').click();
     try {
       await expect.poll(() => callbackUrl, { timeout: 20_000 }).toContain('code=');
@@ -104,12 +111,24 @@ export async function loginWithPkce(browser: Browser, request: APIRequestContext
 }
 
 /** `test` with an `accessToken` fixture: one PKCE login shared by every test of the run. */
-export const test = base.extend<object, { accessToken: string }>({
+export const test = base.extend<object, { accessToken: string; tutorToken: string }>({
   accessToken: [
     async ({ browser, playwright }, use) => {
       const request = await playwright.request.newContext();
       try {
         await use(await loginWithPkce(browser, request));
+      } finally {
+        await request.dispose();
+      }
+    },
+    { scope: 'worker' },
+  ],
+  // A second, independent login: the seeded tutor.local user (TUTOR role).
+  tutorToken: [
+    async ({ browser, playwright }, use) => {
+      const request = await playwright.request.newContext();
+      try {
+        await use(await loginWithPkce(browser, request, TUTOR_USER, TUTOR_PASSWORD));
       } finally {
         await request.dispose();
       }

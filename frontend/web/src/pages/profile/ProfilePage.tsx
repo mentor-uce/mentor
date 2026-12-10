@@ -206,6 +206,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     });
   };
 
+  // The header and the summary card show the saved name, never the text being typed in the form.
+  const savedName = resolvedProfile?.fullName ?? authUser?.fullName ?? 'Estudiante UCE';
+
   if (profileQuery.isError && profileQuery.error.statusCode === 403) {
     return <Navigate to="/unauthorized" replace />;
   }
@@ -216,7 +219,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         navItems={navItems}
         activeItemId="profile"
         user={{
-          name: fullName,
+          name: savedName,
           role: activeRoles.join(' · '),
           career,
         }}
@@ -238,7 +241,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       navItems={navItems}
       activeItemId="profile"
       user={{
-        name: fullName,
+        name: savedName,
         role: activeRoles.join(' · '),
         career,
       }}
@@ -301,11 +304,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-mentor-border">
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-soft font-heading text-lg font-bold text-indigo">
-                  {getInitials(fullName)}
+                  {getInitials(savedName)}
                 </div>
                 <div>
                   <h2 className="font-heading text-lg font-bold text-noche">
-                    {fullName}
+                    {savedName}
                   </h2>
                   <p className="font-sans text-xs text-slate-500">
                     Universidad Central del Ecuador
