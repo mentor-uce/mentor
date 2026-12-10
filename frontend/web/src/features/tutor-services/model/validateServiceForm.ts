@@ -2,8 +2,23 @@ import type { PublicSettings, ServiceFormValues, TutorServiceResponse } from '@/
 
 export const MIN_DURATION_MINUTES = 15;
 export const MAX_DURATION_MINUTES = 180;
-const MAX_TEXT = 160;
-const MAX_MEETING_POINT = 255;
+// Limits mirror the backend validation (TutorService) so the form never lets through a 400.
+export const TITLE_LIMITS = { min: 5, max: 80 } as const;
+export const SUBJECT_LIMITS = { min: 2, max: 120 } as const;
+export const DESCRIPTION_LIMITS = { min: 20, max: 1000 } as const;
+export const MAX_MEETING_POINT = 300;
+
+function checkLength(
+  value: string,
+  limits: { readonly min: number; readonly max: number },
+  empty: string,
+): string | undefined {
+  const length = value.trim().length;
+  if (length === 0) return empty;
+  if (length < limits.min) return `Escribe al menos ${limits.min} caracteres.`;
+  if (length > limits.max) return `Máximo ${limits.max} caracteres.`;
+  return undefined;
+}
 
 /** Form state: everything is text until it is validated and converted. */
 export interface ServiceFormState {
@@ -47,13 +62,18 @@ export function validateServiceForm(
 ): ServiceFormErrors {
   const errors: { -readonly [K in keyof ServiceFormState]?: string } = {};
 
-  if (!form.subject.trim()) errors.subject = 'Escribe la materia.';
-  else if (form.subject.trim().length > MAX_TEXT) errors.subject = `Máximo ${MAX_TEXT} caracteres.`;
+  const subjectError = checkLength(form.subject, SUBJECT_LIMITS, 'Escribe la materia.');
+  if (subjectError) errors.subject = subjectError;
 
-  if (!form.title.trim()) errors.title = 'Escribe un título para la tutoría.';
-  else if (form.title.trim().length > MAX_TEXT) errors.title = `Máximo ${MAX_TEXT} caracteres.`;
+  const titleError = checkLength(form.title, TITLE_LIMITS, 'Escribe un título para la tutoría.');
+  if (titleError) errors.title = titleError;
 
-  if (!form.description.trim()) errors.description = 'Describe qué enseñarás.';
+  const descriptionError = checkLength(
+    form.description,
+    DESCRIPTION_LIMITS,
+    'Describe qué enseñarás.',
+  );
+  if (descriptionError) errors.description = descriptionError;
 
   if (form.modality === 'IN_PERSON') {
     if (!form.meetingPoint.trim()) {
