@@ -60,10 +60,10 @@ public class UserProfileController {
                     return claimEmail != null ? claimEmail.toLowerCase(Locale.ROOT) : null;
                 });
 
-        if (email == null) {
+        if (email == null || !email.endsWith("@uce.edu.ec")) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                     HttpStatus.BAD_REQUEST,
-                    "Authenticated token does not include an institutional email"
+                    "Authenticated account must use an institutional @uce.edu.ec email to persist a profile"
             );
             problem.setTitle("Invalid profile");
             problem.setProperty("code", "INVALID_PROFILE");

@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
-import org.springframework.http.HttpMethod;
 
 class GlobalExceptionHandlerTests {
 
@@ -51,6 +51,7 @@ class GlobalExceptionHandlerTests {
         String notFound() throws NoResourceFoundException {
             throw new NoResourceFoundException(HttpMethod.GET, "/test/errors/not-found", "Resource not found");
         }
+
         @GetMapping("/boom")
         String boom() {
             throw new IllegalStateException("Unexpected database failure");
@@ -83,6 +84,16 @@ class GlobalExceptionHandlerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void returnsUnsupportedMediaTypeCodeOnInvalidContentType() throws Exception {
+        mockMvc.perform(post("/test/errors/validate")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("plain text"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
     }
 
     @Test
