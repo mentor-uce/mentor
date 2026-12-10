@@ -75,6 +75,12 @@
       "credentials": [{"type": "password", "value": "${MENTOR_TEST_TUTOR_PASSWORD}", "temporary": false}]
     },
     {
+      "username": "tutor.e2e", "enabled": true, "emailVerified": true,
+      "firstName": "E2E", "lastName": "Tutor", "email": "tutor.e2e@example.invalid",
+      "realmRoles": ["TUTOR"], "requiredActions": [],
+      "credentials": [{"type": "password", "value": "${MENTOR_TEST_TUTOR_E2E_PASSWORD}", "temporary": false}]
+    },
+    {
       "username": "admin.local", "enabled": true, "emailVerified": true,
       "firstName": "Local", "lastName": "Admin", "email": "admin@example.invalid",
       "realmRoles": ["ADMIN"], "requiredActions": [],
