@@ -28,6 +28,7 @@ export {
   socketIoRealtimeAdapter,
 } from './socketIoRealtimeAdapter';
 export type { MentorTypedSocket, SocketFactory } from './socketIoRealtimeAdapter';
+export { TutorScheduleApiAdapter, tutorScheduleApiAdapter } from './tutorScheduleApiAdapter';
 export {
   TutorScheduleMockAdapter,
   buildMockSlots,
