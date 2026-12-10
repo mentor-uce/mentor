@@ -24,7 +24,7 @@ import { AlertBanner, Badge, Button, CardContainer, FormField, Spinner } from '@
 export const TUTOR_SCHEDULE_PATH = '/tutor/schedule';
 
 export interface TutorSchedulePageProps {
-  /** Overrides the schedule data source (tests, Storybook). Defaults to the mock adapter. */
+  /** Overrides the schedule data source (tests, Storybook). Defaults to the real API adapter. */
   readonly port?: TutorSchedulePort;
   /** Overrides the services used by the "add slot" form. */
   readonly servicesPort?: TutorServicesPort;
