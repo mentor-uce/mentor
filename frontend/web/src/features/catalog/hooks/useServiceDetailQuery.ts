@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { serviceDetailMockAdapter } from '@/adapters';
+import { serviceDetailApiAdapter } from '@/adapters';
 import { ServiceNotFoundError } from '@/ports';
 import type { Page, ScheduleResponse, ServiceDetailPort, ServiceResponse } from '@/ports';
 
@@ -12,7 +12,7 @@ export const serviceDetailKeys = {
 /** Loads one service; a missing service is not retried because it will not appear by itself. */
 export function useServiceDetailQuery(
   serviceId: string,
-  port: ServiceDetailPort = serviceDetailMockAdapter,
+  port: ServiceDetailPort = serviceDetailApiAdapter,
 ) {
   return useQuery<ServiceResponse, Error>({
     queryKey: serviceDetailKeys.detail(serviceId),
@@ -24,7 +24,7 @@ export function useServiceDetailQuery(
 /** Loads the future slots of a service, ordered by start time. */
 export function useServiceSchedulesQuery(
   serviceId: string,
-  port: ServiceDetailPort = serviceDetailMockAdapter,
+  port: ServiceDetailPort = serviceDetailApiAdapter,
 ) {
   return useQuery<Page<ScheduleResponse>, Error>({
     queryKey: serviceDetailKeys.schedules(serviceId),
