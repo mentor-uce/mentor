@@ -96,7 +96,9 @@ jobs:
 
       - name: Run the native build tests
         if: steps.cfg.outputs.configured == 'true'
-        run: npm --prefix frontend run desktop:test
+        # Run from frontend/ so bash expands the glob; Windows runners do not expand it inside node.
+        working-directory: frontend
+        run: node --test tests/*.test.mjs
 
       - name: Build the Windows installer
         if: steps.cfg.outputs.configured == 'true'
@@ -165,6 +167,11 @@ jobs:
       - name: Set up the Android SDK
         if: steps.cfg.outputs.configured == 'true'
         uses: android-actions/setup-android@v3
+        with:
+          # The default package list asks for "tools", which no longer exists in the SDK repository
+          # and makes sdkmanager exit with code 1. The runner already ships the SDK platforms and
+          # build tools, and Gradle downloads any missing one once the licenses are accepted.
+          packages: platform-tools
 
       - name: Point Tauri to the Android NDK
         if: steps.cfg.outputs.configured == 'true'
@@ -193,7 +200,9 @@ jobs:
 
       - name: Run the native build tests
         if: steps.cfg.outputs.configured == 'true'
-        run: npm --prefix frontend run desktop:test
+        # Run from frontend/ so bash expands the glob; Windows runners do not expand it inside node.
+        working-directory: frontend
+        run: node --test tests/*.test.mjs
 
       - name: Build the debug APK (arm64 only)
         if: steps.cfg.outputs.configured == 'true'
