@@ -72,9 +72,7 @@ public class GlobalExceptionHandler {
     ) {
         String detail = ex instanceof MethodArgumentTypeMismatchException mismatch
                 ? "Invalid value for parameter '" + mismatch.getName() + "'"
-                : (ex.getMessage() != null && !ex.getMessage().isBlank()
-                        ? ex.getMessage()
-                        : "Malformed or invalid request");
+                : "Malformed or invalid request";
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         problem.setTitle("Bad request");
@@ -120,12 +118,27 @@ public class GlobalExceptionHandler {
     ) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.METHOD_NOT_ALLOWED,
-                ex.getMessage()
+                "HTTP method is not supported for this endpoint"
         );
         problem.setTitle("Method not allowed");
         problem.setInstance(URI.create(request.getRequestURI()));
         problem.setProperty("code", "METHOD_NOT_ALLOWED");
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(problem);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ProblemDetail> handleUnexpected(
+            Exception ex,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "An unexpected internal error occurred"
+        );
+        problem.setTitle("Internal server error");
+        problem.setInstance(URI.create(request.getRequestURI()));
+        problem.setProperty("code", "INTERNAL_ERROR");
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(problem);
     }
 
     private static String defaultCodeForStatus(int status) {

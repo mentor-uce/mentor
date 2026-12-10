@@ -1,6 +1,8 @@
 package com.mentor.auth.infrastructure;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -21,6 +23,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration(proxyBeanMethods = false)
@@ -50,6 +54,12 @@ public class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         var authentication = new JwtAuthenticationConverter();
         authentication.setJwtGrantedAuthoritiesConverter(new KeycloakRoleConverter());
+        var bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
+        AuthenticationEntryPoint unauthorizedEntryPoint = (request, response, authException) -> {
+            bearerEntryPoint.commence(request, response, authException);
+            writeProblemResponse(request, response, HttpServletResponse.SC_UNAUTHORIZED,
+                    "Unauthorized", "Authentication is required to access this resource", "UNAUTHORIZED");
+        };
         return http.csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -58,15 +68,10 @@ public class SecurityConfiguration {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .exceptionHandling(exceptions -> exceptions
-                        .accessDeniedHandler((request, response, accessDeniedException) -> {
-                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                            response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-                            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-                            String body = """
-                                    {"type":"about:blank","title":"Forbidden","status":403,"detail":"Access is denied","instance":"%s","code":"FORBIDDEN"}
-                                    """.formatted(request.getRequestURI());
-                            response.getWriter().write(body);
-                        }))
+                        .authenticationEntryPoint(unauthorizedEntryPoint)
+                        .accessDeniedHandler((request, response, accessDeniedException) ->
+                                writeProblemResponse(request, response, HttpServletResponse.SC_FORBIDDEN,
+                                        "Forbidden", "Access is denied", "FORBIDDEN")))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/auth/register").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/api/v1/hello",
@@ -75,7 +80,26 @@ public class SecurityConfiguration {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/settings/public").permitAll()
                         .requestMatchers("/actuator/**").denyAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(authentication)))
+                .oauth2ResourceServer(resource -> resource
+                        .authenticationEntryPoint(unauthorizedEntryPoint)
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(authentication)))
                 .build();
+    }
+
+    private static void writeProblemResponse(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            int status,
+            String title,
+            String detail,
+            String code
+    ) throws IOException {
+        response.setStatus(status);
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        String body = """
+                {"type":"about:blank","title":"%s","status":%d,"detail":"%s","instance":"%s","code":"%s"}
+                """.formatted(title, status, detail, request.getRequestURI(), code);
+        response.getWriter().write(body);
     }
 }

@@ -73,8 +73,8 @@ public class UserProfileController {
         StudentProfile updated = new StudentProfile(
                 jwt.getSubject(),
                 email,
-                request.fullName().trim(),
-                request.career().trim(),
+                request.fullName(),
+                request.career(),
                 existing.map(StudentProfile::createdAt).orElseGet(Instant::now)
         );
         profiles.upsertProfile(updated);
@@ -125,12 +125,17 @@ public class UserProfileController {
 
     public record UpdateProfileRequest(
             @NotBlank(message = "fullName is required")
-            @Size(max = 200, message = "fullName must be at most 200 characters")
+            @Size(min = 3, max = 200, message = "fullName must be between 3 and 200 characters")
             String fullName,
             @NotBlank(message = "career is required")
             @Size(max = 160, message = "career must be at most 160 characters")
             String career
-    ) { }
+    ) {
+        public UpdateProfileRequest {
+            fullName = fullName != null ? fullName.trim() : null;
+            career = career != null ? career.trim() : null;
+        }
+    }
 
     public record ProfileResponse(
             String id,
