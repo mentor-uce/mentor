@@ -15,7 +15,6 @@ function seed(
   subject: string,
   hourlyPriceCents: number | null,
   freeSlotCount: number,
-  active: boolean,
 ): TutorServiceResponse {
   return {
     id: `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}`,
@@ -31,7 +30,6 @@ function seed(
     tutor: TUTOR,
     nextAvailableSlotAt: null,
     createdAt: `2026-12-0${n}T10:00:00Z`,
-    active,
     freeSlotCount,
   };
 }
@@ -39,17 +37,17 @@ function seed(
 /** The tutor's services shown in the Figma "Mis servicios" frame. */
 export function buildMockTutorServices(): TutorServiceResponse[] {
   return [
-    seed(1, 'Física II · Mecánica', 'Physics', 350, 6, true),
-    seed(2, 'Cálculo I · Derivadas', 'Calculus', 400, 4, true),
-    seed(3, 'Álgebra lineal', 'Algebra', null, 3, true),
-    seed(4, 'Estadística · R y SPSS', 'Statistics', 400, 2, true),
-    seed(5, 'Programación · Python', 'Programming', null, 0, false),
+    seed(1, 'Física II · Mecánica', 'Physics', 350, 6),
+    seed(2, 'Cálculo I · Derivadas', 'Calculus', 400, 4),
+    seed(3, 'Álgebra lineal', 'Algebra', null, 3),
+    seed(4, 'Estadística · R y SPSS', 'Statistics', 400, 2),
+    seed(5, 'Programación · Python', 'Programming', null, 0),
   ];
 }
 
 /**
  * In-memory `TutorServicesPort` for development and tests. Mirrors what the backend will do
- * (price → session price, `IN_PERSON` keeps its meeting point). Replaced in MEN-102.
+ * (price → session price, `IN_PERSON` keeps its meeting point). The real API adapter (MEN-102) is the default in the app.
  */
 export class TutorServicesMockAdapter implements TutorServicesPort {
   private items: TutorServiceResponse[];
@@ -109,7 +107,6 @@ export class TutorServicesMockAdapter implements TutorServicesPort {
       tutor: TUTOR,
       nextAvailableSlotAt: null,
       createdAt: new Date().toISOString(),
-      active: true,
       freeSlotCount: 0,
     };
     this.items = [created, ...this.items];
@@ -121,10 +118,6 @@ export class TutorServicesMockAdapter implements TutorServicesPort {
     return this.replace({ ...this.find(serviceId), ...TutorServicesMockAdapter.fromValues(values) });
   }
 
-  async setActive(serviceId: string, active: boolean): Promise<TutorServiceResponse> {
-    await this.wait();
-    return this.replace({ ...this.find(serviceId), active });
-  }
 }
 
 export const tutorServicesMockAdapter = new TutorServicesMockAdapter(
