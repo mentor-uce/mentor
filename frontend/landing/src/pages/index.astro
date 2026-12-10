@@ -4,6 +4,7 @@
  *
  * Assembles the full suite of Mentor landing page organisms:
  * 1. HeroSection: Display headline, value proposition, and mobile card preview from Brand Manual
+ * 1b. DownloadSection: Windows (.exe) and Android (APK) download buttons (MEN-122)
  * 2. ProblemSection: High costs & chaotic chat groups vs. Mentor's structured platform
  * 3. HowItWorksSection: 4-step student flow & 5-step tutor flow
  * 4. BenefitsSection: 6 core benefits of peer learning
@@ -13,6 +14,7 @@
  */
 import PublicLayout from '../layouts/PublicLayout.astro';
 import HeroSection from '../components/organisms/HeroSection.astro';
+import DownloadSection from '../components/organisms/DownloadSection.astro';
 import ProblemSection from '../components/organisms/ProblemSection.astro';
 import HowItWorksSection from '../components/organisms/HowItWorksSection.astro';
 import BenefitsSection from '../components/organisms/BenefitsSection.astro';
@@ -27,6 +29,9 @@ import FinalCTASection from '../components/organisms/FinalCTASection.astro';
 >
   <!-- Hero Section -->
   <HeroSection />
+
+  <!-- Native Apps Download Section -->
+  <DownloadSection />
 
   <!-- Problem Section -->
   <ProblemSection />

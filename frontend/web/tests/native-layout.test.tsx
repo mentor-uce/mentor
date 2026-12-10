@@ -111,10 +111,28 @@ describe('AuthenticatedShellLayout navigation', () => {
       'Inicio',
       'Buscar',
       'Perfil',
+      'Servicios',
+      'Horario',
       'Tutor',
       'Admin',
     ]);
-    expect(within(bottom).getByRole('link', { name: 'Tutor' })).toHaveAttribute('aria-current', 'page');
+    // /tutor/services highlights its own entry, not the generic tutor panel.
+    expect(within(bottom).getByRole('link', { name: 'Servicios' })).toHaveAttribute('aria-current', 'page');
+    expect(within(bottom).getByRole('link', { name: 'Tutor' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('links a tutor to "Mis servicios" and "Mi horario" from the sidebar', () => {
+    renderShell('/dashboard', ['STUDENT', 'TUTOR']);
+    const side = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(side).getByRole('link', { name: 'Mis servicios' })).toHaveAttribute('href', '/tutor/services');
+    expect(within(side).getByRole('link', { name: 'Mi horario' })).toHaveAttribute('href', '/tutor/schedule');
+  });
+
+  it('hides the tutor links from a student', () => {
+    renderShell('/dashboard');
+    const side = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(side).queryByRole('link', { name: 'Mis servicios' })).not.toBeInTheDocument();
+    expect(within(side).queryByRole('link', { name: 'Mi horario' })).not.toBeInTheDocument();
   });
 
   it('changes screen from the bottom bar', () => {
