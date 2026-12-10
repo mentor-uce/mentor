@@ -48,6 +48,9 @@ jobs:
       VITE_KEYCLOAK_CLIENT_ID: ${{ vars.MENTOR_KEYCLOAK_CLIENT_ID || 'mentor-web' }}
       VITE_SOCKET_ORIGIN: ${{ vars.MENTOR_SOCKET_ORIGIN }}
       VITE_SOCKET_PATH: ${{ vars.MENTOR_SOCKET_PATH || '/socket.io' }}
+      # Git Bash on Windows rewrites values that look like POSIX paths (/socket.io) when it starts
+      # a native program. Keep the Socket.IO path as it is.
+      MSYS2_ENV_CONV_EXCL: VITE_SOCKET_PATH
     defaults:
       run:
         shell: bash
