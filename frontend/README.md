@@ -353,8 +353,7 @@ $env:MENTOR_ANDROID_KEY_PASSWORD = "<key password>"
 ```
  
 `frontend/.env.example` lists the placeholders. Keystores (`*.jks`, `*.keystore`), packages (`*.apk`, `*.aab`) and `.env.*` files are ignored by Git; never commit them. In CI, store the values as repository secrets.
- 
-
+ 
 ## CI Native Builds
 
 `.github/workflows/native-build.yml` builds the Windows installer and the Android
