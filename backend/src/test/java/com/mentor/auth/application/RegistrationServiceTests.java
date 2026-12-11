@@ -48,4 +48,62 @@ class RegistrationServiceTests {
     @Test void commandDiagnosticsNeverContainThePassword() {
         assertFalse(command.toString().contains("test-password"));
     }
+
+    @Test void requiredVerificationEmailThatFailsRemovesTheIdentityAndSavesNoProfile() {
+        when(identity.verificationEmailRequired()).thenReturn(true);
+        when(identity.createStudent(command)).thenReturn("created-subject");
+        when(identity.sendVerification("created-subject")).thenThrow(new IllegalStateException("mail unavailable"));
+        var failure=assertThrows(RegistrationFailure.class,()->service.register(command));
+        assertEquals(503,failure.status());
+        assertTrue(failure.getMessage().contains("verification email"));
+        verify(identity).deleteCreatedStudent("created-subject");
+        verify(profiles,never()).save(any());
+    }
+
+    @Test void requiredVerificationEmailRejectedByTheProviderAlsoLeavesNothingBehind() {
+        when(identity.verificationEmailRequired()).thenReturn(true);
+        when(identity.createStudent(command)).thenReturn("created-subject");
+        when(identity.sendVerification("created-subject")).thenReturn(false);
+        assertEquals(503,assertThrows(RegistrationFailure.class,()->service.register(command)).status());
+        verify(identity).deleteCreatedStudent("created-subject");
+        verify(profiles,never()).save(any());
+    }
+
+    @Test void requiredVerificationEmailStillReportsAFailureWhenTheCleanupFails() {
+        when(identity.verificationEmailRequired()).thenReturn(true);
+        when(identity.createStudent(command)).thenReturn("created-subject");
+        when(identity.sendVerification("created-subject")).thenReturn(false);
+        doThrow(new IllegalStateException("identity provider down")).when(identity).deleteCreatedStudent("created-subject");
+        assertEquals(503,assertThrows(RegistrationFailure.class,()->service.register(command)).status());
+        verify(profiles,never()).save(any());
+    }
+
+    @Test void requiredVerificationEmailThatIsSentCreatesTheAccountAndReportsIt() {
+        when(identity.verificationEmailRequired()).thenReturn(true);
+        when(identity.createStudent(command)).thenReturn("created-subject");
+        when(identity.sendVerification("created-subject")).thenReturn(true);
+        var result=service.register(command);
+        assertTrue(result.verificationEmailSent());
+        verify(profiles).save(argThat(profile->profile.keycloakId().equals("created-subject")));
+        verify(identity,never()).deleteCreatedStudent(any());
+    }
+
+    @Test void requiredVerificationEmailIsCompensatedWhenTheProfileCannotBeSaved() {
+        when(identity.verificationEmailRequired()).thenReturn(true);
+        when(identity.createStudent(command)).thenReturn("created-subject");
+        when(identity.sendVerification("created-subject")).thenReturn(true);
+        doThrow(new DataAccessResourceFailureException("database down")).when(profiles).save(any());
+        assertEquals(503,assertThrows(RegistrationFailure.class,()->service.register(command)).status());
+        verify(identity).deleteCreatedStudent("created-subject");
+    }
+
+    @Test void disabledVerificationEmailKeepsTheAccountAndReportsThatNothingWasSent() {
+        when(identity.verificationEmailRequired()).thenReturn(false);
+        when(identity.createStudent(command)).thenReturn("created-subject");
+        when(identity.sendVerification("created-subject")).thenReturn(false);
+        var result=service.register(command);
+        assertFalse(result.verificationEmailSent());
+        verify(profiles).save(any());
+        verify(identity,never()).deleteCreatedStudent(any());
+    }
 }
