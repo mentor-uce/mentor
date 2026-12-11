@@ -78,6 +78,8 @@ public class KeycloakIdentityProvisioning implements IdentityProvisioning {
         http.delete().uri(base+"/admin/realms/{realm}/users/{id}",realm,id).headers(headers->headers.setBearerAuth(access))
                 .retrieve().toBodilessEntity();
     }
+    @Override
+    public boolean verificationEmailRequired() { return sendEmail; }
     public boolean sendVerification(String id) {
         if(!sendEmail) return false;
         try {
