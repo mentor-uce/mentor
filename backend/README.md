@@ -376,7 +376,12 @@ these serve different purposes. Hosted issuer and JWKS URLs must use HTTPS.
 Public-key lookup is lazy and cached: a reachable key endpoint is needed when
 validating a token, not just to start public routes.
 
-Health, hello, Swagger UI and OpenAPI remain public without a token. Other
+Health and hello remain public without a token. Swagger UI and OpenAPI are public
+(GET only) just in the `qa` and `local` profiles; in any other profile, such as
+production, they require a bearer token. In the `qa` profile "Try it out" is disabled so the
+documentation is read-only. Set `SPRING_PROFILES_ACTIVE=qa` and `OPENAPI_SERVER_URL`
+(the public QA API base URL shown in Swagger "Servers") in the QA task definition.
+`OPENAPI_PUBLIC_DOCS=true` opens the documentation without a profile. Other
 management paths are denied, even to an application ADMIN. Only health is exposed
 by Actuator configuration. The API is stateless with no login form, Basic auth,
 cookie session or CSRF cookie. CSRF is disabled for bearer-only requests; MVC CORS
