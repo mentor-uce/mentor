@@ -106,6 +106,38 @@ public class Booking {
                 : List.of();
     }
 
+    public boolean isParticipant(String keycloakId) {
+        return studentKeycloakId.equals(keycloakId) || tutorKeycloakId.equals(keycloakId);
+    }
+
+    /** Which side of the booking the given user is, or null if they are not a participant. */
+    public String participantRole(String keycloakId) {
+        if (studentKeycloakId.equals(keycloakId)) {
+            return "STUDENT";
+        }
+        if (tutorKeycloakId.equals(keycloakId)) {
+            return "TUTOR";
+        }
+        return null;
+    }
+
+    /** A booking can be cancelled while it is PENDING or CONFIRMED and has not started yet. */
+    public boolean canBeCancelled(Instant now) {
+        return (status == BookingStatus.PENDING || status == BookingStatus.CONFIRMED) && now.isBefore(startsAt);
+    }
+
+    /** Returns a CANCELLED copy. Cancelling a CONFIRMED booking frees its slot. */
+    public Booking cancel(String actor, String reason, Instant now) {
+        if (!canBeCancelled(now)) {
+            throw new IllegalStateException("Booking cannot be cancelled in its current state");
+        }
+        return new Booking(
+                id, serviceId, slotId, studentKeycloakId, tutorKeycloakId, startsAt, endsAt,
+                BookingStatus.CANCELLED, note, agreedPriceCents, reasonCode,
+                actor, reason, createdAt, now
+        );
+    }
+
     public boolean paymentRequired() {
         return agreedPriceCents > 0;
     }
