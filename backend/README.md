@@ -341,6 +341,13 @@ synthetic example.invalid addresses. `admin.local` is a Mentor application role,
 not a Keycloak server administrator. Never import these development users into
 QA/production; use an environment-specific realm provisioning process instead.
 
+The backend only accepts these synthetic `@example.invalid` addresses when seed
+users are enabled: automatically in the `local` and `qa` profiles, or anywhere
+with `MENTOR_SEED_USERS_ENABLED=true` (property `mentor.seed-users.enabled`).
+Only the accounts listed in `mentor.seed-users.emails` are accepted (default:
+`student@`, `tutor@`, `tutor.e2e@` and `admin@example.invalid`). In production
+they are always refused with 400 `INVALID_PROFILE`.
+
 `mentor-web` is a public OpenID Connect client: Authorization Code and required
 PKCE S256, no client secret, password grant, implicit flow or service account.
 Local redirect URLs and origins are limited to localhost/127.0.0.1 port 5173.
