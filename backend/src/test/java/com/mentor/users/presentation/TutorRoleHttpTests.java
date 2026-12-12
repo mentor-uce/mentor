@@ -184,6 +184,130 @@ class TutorRoleHttpTests {
     }
 
     @Test
+    void putUsersMeRefusesToTakeOverAnExistingProfileWhenEmailIsNotVerified() throws Exception {
+        when(profiles.findByKeycloakId("attacker-1")).thenReturn(Optional.empty());
+        when(profiles.emailExists("victim@uce.edu.ec")).thenReturn(true);
+
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject("attacker-1")
+                .claim("email", "victim@uce.edu.ec")
+                .claim("email_verified", false)
+                .build();
+
+        var auth = new UsernamePasswordAuthenticationToken(
+                jwt, "token", List.of(new SimpleGrantedAuthority("ROLE_STUDENT")));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+
+        try {
+            mockMvc.perform(put("/api/v1/users/me")
+                            .principal(auth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"fullName\":\"Someone Else\",\"career\":\"Sistemas\"}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+
+            verify(profiles, never()).upsertProfile(any());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void putUsersMeTreatsAMissingEmailVerifiedClaimAsNotVerified() throws Exception {
+        when(profiles.findByKeycloakId("attacker-1")).thenReturn(Optional.empty());
+        when(profiles.emailExists("victim@uce.edu.ec")).thenReturn(true);
+
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject("attacker-1")
+                .claim("email", "victim@uce.edu.ec")
+                .build();
+
+        var auth = new UsernamePasswordAuthenticationToken(
+                jwt, "token", List.of(new SimpleGrantedAuthority("ROLE_STUDENT")));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+
+        try {
+            mockMvc.perform(put("/api/v1/users/me")
+                            .principal(auth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"fullName\":\"Someone Else\",\"career\":\"Sistemas\"}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+
+            verify(profiles, never()).upsertProfile(any());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void putUsersMeAllowsLinkingAnExistingProfileWhenEmailIsVerified() throws Exception {
+        when(profiles.findByKeycloakId("user-2"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new StudentProfile(
+                        "user-2", "ana@uce.edu.ec", "Ana Verificada", "Sistemas", Instant.now())));
+        when(profiles.emailExists("ana@uce.edu.ec")).thenReturn(true);
+
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject("user-2")
+                .claim("email", "ana@uce.edu.ec")
+                .claim("email_verified", true)
+                .build();
+
+        var auth = new UsernamePasswordAuthenticationToken(
+                jwt, "token", List.of(new SimpleGrantedAuthority("ROLE_STUDENT")));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+
+        try {
+            mockMvc.perform(put("/api/v1/users/me")
+                            .principal(auth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"fullName\":\"Ana Verificada\",\"career\":\"Sistemas\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value("user-2"));
+
+            verify(profiles).upsertProfile(any(StudentProfile.class));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void putUsersMeAllowsCreatingANewProfileWhenEmailIsNotVerifiedButFree() throws Exception {
+        when(profiles.findByKeycloakId("user-3"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new StudentProfile(
+                        "user-3", "nuevo@uce.edu.ec", "Nuevo Usuario", "Sistemas", Instant.now())));
+        when(profiles.emailExists("nuevo@uce.edu.ec")).thenReturn(false);
+
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject("user-3")
+                .claim("email", "nuevo@uce.edu.ec")
+                .claim("email_verified", false)
+                .build();
+
+        var auth = new UsernamePasswordAuthenticationToken(
+                jwt, "token", List.of(new SimpleGrantedAuthority("ROLE_STUDENT")));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+
+        try {
+            mockMvc.perform(put("/api/v1/users/me")
+                            .principal(auth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"fullName\":\"Nuevo Usuario\",\"career\":\"Sistemas\"}"))
+                    .andExpect(status().isOk());
+
+            verify(profiles).upsertProfile(any(StudentProfile.class));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
     void putUsersMeRejectsTrimmedNameShorterThan3CharactersWithValidationError() throws Exception {
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "RS256")
