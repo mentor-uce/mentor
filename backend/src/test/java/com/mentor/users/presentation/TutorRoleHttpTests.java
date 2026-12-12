@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.mentor.auth.application.IdentityProvisioning;
 import com.mentor.shared.presentation.GlobalExceptionHandler;
 import com.mentor.users.application.ActivateTutorRoleUseCase;
+import com.mentor.users.application.SeedUserPolicy;
 import com.mentor.users.application.UserProfileRepository;
 import com.mentor.users.domain.StudentProfile;
 import jakarta.servlet.FilterChain;
@@ -20,6 +21,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
@@ -48,7 +50,7 @@ class TutorRoleHttpTests {
         profiles = mock(UserProfileRepository.class);
         identityProvisioning = mock(IdentityProvisioning.class);
         var useCase = new ActivateTutorRoleUseCase(identityProvisioning);
-        var controller = new UserProfileController(profiles, useCase);
+        var controller = new UserProfileController(profiles, useCase, new SeedUserPolicy(true, Set.of("student@example.invalid", "tutor@example.invalid")));
 
         HandlerMethodArgumentResolver principalResolver = new HandlerMethodArgumentResolver() {
             @Override
