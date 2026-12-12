@@ -30,7 +30,7 @@ public final class SeedUserPolicy {
 
     /** True when the address uses the synthetic seed domain, whether or not it is allowed. */
     public boolean isSeedAddress(String email) {
-        return email != null && email.toLowerCase(Locale.ROOT).endsWith(SEED_DOMAIN);
+        return email != null && email.trim().toLowerCase(Locale.ROOT).endsWith(SEED_DOMAIN);
     }
 
     /** True only when seed users are enabled and the address is one of the known seed accounts. */
