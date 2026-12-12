@@ -1,7 +1,9 @@
 package com.mentor.bookings.application;
 
 import com.mentor.bookings.domain.Booking;
+import com.mentor.bookings.domain.BookingStatus;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -10,6 +12,19 @@ public interface BookingRepository {
     Booking save(Booking booking);
 
     Optional<Booking> findById(UUID id);
+
+    /** Same as findById but locks the row until the transaction ends. */
+    Optional<Booking> findByIdForUpdate(UUID id);
+
+    /**
+     * Lists bookings where the user is the student or the tutor, newest start first.
+     *
+     * @param asTutor true to match tutor_keycloak_id, false to match student_keycloak_id
+     * @param status  optional status filter
+     */
+    List<Booking> findByParticipant(String keycloakId, boolean asTutor, BookingStatus status, int limit, int offset);
+
+    long countByParticipant(String keycloakId, boolean asTutor, BookingStatus status);
 
     boolean existsConfirmedForSlot(UUID slotId);
 
