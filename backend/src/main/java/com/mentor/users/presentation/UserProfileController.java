@@ -78,6 +78,18 @@ public class UserProfileController {
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
         }
 
+        // An existing profile can only be taken over by email when the token proves the email is verified.
+        boolean emailVerified = Boolean.TRUE.equals(jwt.getClaims().get("email_verified"));
+        if (existing.isEmpty() && !emailVerified && profiles.emailExists(email)) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.FORBIDDEN,
+                    "Verify your email before linking an existing profile"
+            );
+            problem.setTitle("Email not verified");
+            problem.setProperty("code", "EMAIL_NOT_VERIFIED");
+            throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
+        }
+
         StudentProfile updated = new StudentProfile(
                 jwt.getSubject(),
                 email,
