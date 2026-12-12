@@ -1,7 +1,10 @@
 package com.mentor.bookings.presentation;
 
 import com.mentor.bookings.application.BookingResponse;
+import com.mentor.bookings.application.CancelBookingUseCase;
 import com.mentor.bookings.application.CreateBookingUseCase;
+import com.mentor.bookings.application.GetMyBookingsUseCase;
+import com.mentor.services.application.PageDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -17,7 +20,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,9 +35,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class BookingController {
 
     private final CreateBookingUseCase createBookingUseCase;
+    private final GetMyBookingsUseCase getMyBookingsUseCase;
+    private final CancelBookingUseCase cancelBookingUseCase;
 
-    public BookingController(CreateBookingUseCase createBookingUseCase) {
+    public BookingController(
+            CreateBookingUseCase createBookingUseCase,
+            GetMyBookingsUseCase getMyBookingsUseCase,
+            CancelBookingUseCase cancelBookingUseCase
+    ) {
         this.createBookingUseCase = createBookingUseCase;
+        this.getMyBookingsUseCase = getMyBookingsUseCase;
+        this.cancelBookingUseCase = cancelBookingUseCase;
     }
 
     @PostMapping
@@ -66,6 +80,52 @@ public class BookingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    @GetMapping("/mine")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
+            summary = "List my bookings",
+            description = "Lists only the caller's own bookings, newest start first. role defaults to STUDENT "
+                    + "(TUTOR only when the account has no STUDENT role). status is optional."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Page of bookings"),
+            @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR (role, status, page or size)"),
+            @ApiResponse(responseCode = "403", description = "FORBIDDEN (the caller does not have the requested role)")
+    })
+    public PageDto<BookingResponse> mine(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication,
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return getMyBookingsUseCase.execute(
+                jwt.getSubject(), extractRoles(authentication), role, status, page, size);
+    }
+
+    @PostMapping("/{id}/cancel")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
+            summary = "Cancel a booking",
+            description = "Either participant can cancel a PENDING or CONFIRMED booking before it starts. "
+                    + "Cancelling a CONFIRMED booking frees the slot."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Booking cancelled, with cancellationActor"),
+            @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR (reason longer than 500 characters)"),
+            @ApiResponse(responseCode = "403", description = "FORBIDDEN (not a participant)"),
+            @ApiResponse(responseCode = "404", description = "NOT_FOUND"),
+            @ApiResponse(responseCode = "409", description = "INVALID_BOOKING_TRANSITION (already started or not cancellable)")
+    })
+    public BookingResponse cancel(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestBody(required = false) CancelBookingRequest request
+    ) {
+        return cancelBookingUseCase.execute(jwt.getSubject(), id, request == null ? null : request.reason());
+    }
+
     private static List<String> extractRoles(Authentication authentication) {
         if (authentication == null) {
             return List.of();
@@ -78,6 +138,12 @@ public class BookingController {
                 .sorted()
                 .toList();
     }
+
+    @Schema(description = "Optional reason for cancelling a booking")
+    public record CancelBookingRequest(
+            @Schema(example = "I can no longer attend", maxLength = 500, nullable = true)
+            String reason
+    ) { }
 
     @Schema(description = "Payload to request a free booking")
     public record CreateBookingRequest(
