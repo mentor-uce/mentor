@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.mentor.auth.application.IdentityProvisioning;
 import com.mentor.users.application.ActivateTutorRoleUseCase;
+import com.mentor.users.application.SeedUserPolicy;
 import com.mentor.users.application.UserProfileRepository;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,7 @@ class TutorRoleActivationTests {
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final IdentityProvisioning identityProvisioning = mock(IdentityProvisioning.class);
     private final ActivateTutorRoleUseCase useCase = new ActivateTutorRoleUseCase(identityProvisioning);
-    private final UserProfileController controller = new UserProfileController(profiles, useCase);
+    private final UserProfileController controller = new UserProfileController(profiles, useCase, SeedUserPolicy.disabled());
 
     @Test
     void rejectsUnverifiedAccountWith403() {
