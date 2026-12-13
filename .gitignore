@@ -9,3 +9,6 @@ dist/
 
 # Storybook static build (MEN-129)
 storybook-static/
+
+# Turborepo local cache and logs (MEN-169)
+.turbo/

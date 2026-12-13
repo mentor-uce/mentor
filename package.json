@@ -1,0 +1,21 @@
+{
+  "name": "mentor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mentor monorepo root. Turborepo orchestrates the JavaScript workspaces; the backend stays on Maven.",
+  "packageManager": "npm@11.21.3",
+  "workspaces": [
+    "frontend/web",
+    "frontend/landing",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test -- --run"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14"
+  }
+}
