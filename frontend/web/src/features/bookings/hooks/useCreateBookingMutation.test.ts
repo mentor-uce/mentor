@@ -14,6 +14,14 @@ function createWrapper(queryClient: QueryClient) {
   };
 }
 
+function makePort(createBooking: BookingsPort['createBooking']): BookingsPort {
+  return {
+    createBooking,
+    listMine: vi.fn(),
+    cancelBooking: vi.fn(),
+  };
+}
+
 const mockPendingBooking: BookingResponse = {
   id: 'booking-1',
   serviceId: 'service-1',
@@ -37,9 +45,7 @@ describe('useCreateBookingMutation', () => {
     });
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
-    const port: BookingsPort = {
-      createBooking: vi.fn().mockResolvedValue(mockPendingBooking),
-    };
+    const port = makePort(vi.fn().mockResolvedValue(mockPendingBooking));
 
     const { result } = renderHook(() => useCreateBookingMutation(port), {
       wrapper: createWrapper(queryClient),
@@ -71,12 +77,12 @@ describe('useCreateBookingMutation', () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
 
-    const port: BookingsPort = {
-      createBooking: vi
+    const port = makePort(
+      vi
         .fn()
         .mockRejectedValueOnce(new Error('Network error'))
         .mockResolvedValueOnce(mockPendingBooking),
-    };
+    );
 
     const { result } = renderHook(() => useCreateBookingMutation(port), {
       wrapper: createWrapper(queryClient),
@@ -103,12 +109,12 @@ describe('useCreateBookingMutation', () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
 
-    const port: BookingsPort = {
-      createBooking: vi
+    const port = makePort(
+      vi
         .fn()
         .mockRejectedValueOnce(new DuplicateBookingError())
         .mockResolvedValueOnce({ ...mockPendingBooking, slotId: 'slot-2' }),
-    };
+    );
 
     const { result } = renderHook(() => useCreateBookingMutation(port), {
       wrapper: createWrapper(queryClient),
@@ -135,9 +141,7 @@ describe('useCreateBookingMutation', () => {
     });
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
-    const port: BookingsPort = {
-      createBooking: vi.fn().mockRejectedValue(new SlotTakenError()),
-    };
+    const port = makePort(vi.fn().mockRejectedValue(new SlotTakenError()));
 
     const { result } = renderHook(() => useCreateBookingMutation(port), {
       wrapper: createWrapper(queryClient),
