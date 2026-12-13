@@ -27,6 +27,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.ErrorResponseException;
 
@@ -183,6 +184,13 @@ class CreateBookingUseCaseTests {
     void rejectsSecondActiveBookingOfTheSameStudentForTheSlot() {
         when(bookings.existsActiveForStudentAndSlot("student-1", slotId)).thenReturn(true);
         assertError(HttpStatus.CONFLICT, "DUPLICATE_BOOKING", () -> create("student-1", key.toString(), null));
+    }
+
+    @Test
+    void aConcurrentDuplicateCaughtByTheUniqueIndexIsReportedAsDuplicateBooking() {
+        when(bookings.save(any(Booking.class))).thenThrow(new DuplicateKeyException("uq_bookings_student_slot_active"));
+        assertError(HttpStatus.CONFLICT, "DUPLICATE_BOOKING", () -> create("student-1", key.toString(), null));
+        verify(bookings, never()).attachBookingToIdempotencyKey(any(), any(), any());
     }
 
     @Test
