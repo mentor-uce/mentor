@@ -2,8 +2,10 @@ package com.mentor.bookings.presentation;
 
 import com.mentor.bookings.application.BookingResponse;
 import com.mentor.bookings.application.CancelBookingUseCase;
+import com.mentor.bookings.application.ConfirmBookingUseCase;
 import com.mentor.bookings.application.CreateBookingUseCase;
 import com.mentor.bookings.application.GetMyBookingsUseCase;
+import com.mentor.bookings.application.RejectBookingUseCase;
 import com.mentor.services.application.PageDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -37,15 +39,21 @@ public class BookingController {
     private final CreateBookingUseCase createBookingUseCase;
     private final GetMyBookingsUseCase getMyBookingsUseCase;
     private final CancelBookingUseCase cancelBookingUseCase;
+    private final ConfirmBookingUseCase confirmBookingUseCase;
+    private final RejectBookingUseCase rejectBookingUseCase;
 
     public BookingController(
             CreateBookingUseCase createBookingUseCase,
             GetMyBookingsUseCase getMyBookingsUseCase,
-            CancelBookingUseCase cancelBookingUseCase
+            CancelBookingUseCase cancelBookingUseCase,
+            ConfirmBookingUseCase confirmBookingUseCase,
+            RejectBookingUseCase rejectBookingUseCase
     ) {
         this.createBookingUseCase = createBookingUseCase;
         this.getMyBookingsUseCase = getMyBookingsUseCase;
         this.cancelBookingUseCase = cancelBookingUseCase;
+        this.confirmBookingUseCase = confirmBookingUseCase;
+        this.rejectBookingUseCase = rejectBookingUseCase;
     }
 
     @PostMapping
@@ -126,6 +134,44 @@ public class BookingController {
         return cancelBookingUseCase.execute(jwt.getSubject(), id, request == null ? null : request.reason());
     }
 
+    @PostMapping("/{id}/confirm")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
+            summary = "Confirm a booking request (tutor)",
+            description = "The tutor of the booking confirms a PENDING request that has not started. The slot becomes locked "
+                    + "and every other PENDING request for it is REJECTED with reasonCode SLOT_ASSIGNED_TO_ANOTHER_BOOKING."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Booking confirmed"),
+            @ApiResponse(responseCode = "403", description = "FORBIDDEN (not the tutor of this booking)"),
+            @ApiResponse(responseCode = "404", description = "NOT_FOUND"),
+            @ApiResponse(responseCode = "409", description = "SLOT_TAKEN or INVALID_BOOKING_TRANSITION")
+    })
+    public BookingResponse confirm(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return confirmBookingUseCase.execute(jwt.getSubject(), id);
+    }
+
+    @PostMapping("/{id}/reject")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
+            summary = "Reject a booking request (tutor)",
+            description = "The tutor of the booking declines a PENDING request that has not started, with an optional reason."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Booking rejected"),
+            @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR (reason longer than 500 characters)"),
+            @ApiResponse(responseCode = "403", description = "FORBIDDEN (not the tutor of this booking)"),
+            @ApiResponse(responseCode = "404", description = "NOT_FOUND"),
+            @ApiResponse(responseCode = "409", description = "INVALID_BOOKING_TRANSITION")
+    })
+    public BookingResponse reject(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestBody(required = false) RejectBookingRequest request
+    ) {
+        return rejectBookingUseCase.execute(jwt.getSubject(), id, request == null ? null : request.reason());
+    }
+
     private static List<String> extractRoles(Authentication authentication) {
         if (authentication == null) {
             return List.of();
@@ -138,6 +184,12 @@ public class BookingController {
                 .sorted()
                 .toList();
     }
+
+    @Schema(description = "Optional reason for rejecting a booking request")
+    public record RejectBookingRequest(
+            @Schema(example = "I am not available at that time", maxLength = 500, nullable = true)
+            String reason
+    ) { }
 
     @Schema(description = "Optional reason for cancelling a booking")
     public record CancelBookingRequest(
