@@ -16,7 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "mentor.cors.allowed-origins=https://web.example.invalid")
+        properties = {"mentor.cors.allowed-origins=https://web.example.invalid", "mentor.seed-users.enabled=true"})
 @Import({PostgreSqlTestConfiguration.class, MongoDbTestConfiguration.class, RedisTestConfiguration.class, JwtTestConfiguration.class})
 class UserProfileHttpTests {
     @Autowired TestTokenIssuer tokens;
