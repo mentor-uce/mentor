@@ -7,6 +7,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.RowMapper;
@@ -75,6 +76,41 @@ public class PostgresBookingRepository implements BookingRepository {
                 .param("id", id)
                 .query(ROW_MAPPER)
                 .optional();
+    }
+
+    @Override
+    public Optional<Booking> findByIdForUpdate(UUID id) {
+        return jdbcClient.sql("SELECT " + COLUMNS + " FROM bookings WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(ROW_MAPPER)
+                .optional();
+    }
+
+    @Override
+    public List<Booking> findByParticipant(
+            String keycloakId, boolean asTutor, BookingStatus status, int limit, int offset
+    ) {
+        return jdbcClient.sql("SELECT " + COLUMNS + " FROM bookings WHERE "
+                        + (asTutor ? "tutor_keycloak_id" : "student_keycloak_id") + " = :user"
+                        + " AND (CAST(:status AS VARCHAR) IS NULL OR status = CAST(:status AS VARCHAR))"
+                        + " ORDER BY starts_at DESC, id ASC LIMIT :limit OFFSET :offset")
+                .param("user", keycloakId)
+                .param("status", status == null ? null : status.name(), java.sql.Types.VARCHAR)
+                .param("limit", limit)
+                .param("offset", offset)
+                .query(ROW_MAPPER)
+                .list();
+    }
+
+    @Override
+    public long countByParticipant(String keycloakId, boolean asTutor, BookingStatus status) {
+        return jdbcClient.sql("SELECT COUNT(*) FROM bookings WHERE "
+                        + (asTutor ? "tutor_keycloak_id" : "student_keycloak_id") + " = :user"
+                        + " AND (CAST(:status AS VARCHAR) IS NULL OR status = CAST(:status AS VARCHAR))")
+                .param("user", keycloakId)
+                .param("status", status == null ? null : status.name(), java.sql.Types.VARCHAR)
+                .query(Long.class)
+                .single();
     }
 
     @Override

@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
@@ -117,7 +118,15 @@ public class CreateBookingUseCase {
                 cleanNote,
                 now
         );
-        Booking saved = bookingRepository.save(booking);
+        Booking saved;
+        try {
+            saved = bookingRepository.save(booking);
+        } catch (DuplicateKeyException concurrentRequest) {
+            // Two requests of the same student for the same slot with different Idempotency-Keys ran at once:
+            // the unique index uq_bookings_student_slot_active let only one through.
+            throw problem(HttpStatus.CONFLICT, "Duplicate booking",
+                    "You already have an active booking for this slot", "DUPLICATE_BOOKING");
+        }
         bookingRepository.attachBookingToIdempotencyKey(actorKeycloakId, idempotencyKey, saved.id());
         return BookingResponse.from(saved);
     }
