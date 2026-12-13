@@ -1,6 +1,7 @@
 package com.mentor.users.presentation;
 
 import com.mentor.users.application.ActivateTutorRoleUseCase;
+import com.mentor.users.application.SeedUserPolicy;
 import com.mentor.users.application.UserProfileRepository;
 import com.mentor.users.domain.StudentProfile;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,10 +33,16 @@ public class UserProfileController {
 
     private final UserProfileRepository profiles;
     private final ActivateTutorRoleUseCase activateTutorRole;
+    private final SeedUserPolicy seedUsers;
 
-    public UserProfileController(UserProfileRepository profiles, ActivateTutorRoleUseCase activateTutorRole) {
+    public UserProfileController(
+            UserProfileRepository profiles,
+            ActivateTutorRoleUseCase activateTutorRole,
+            SeedUserPolicy seedUsers
+    ) {
         this.profiles = profiles;
         this.activateTutorRole = activateTutorRole;
+        this.seedUsers = seedUsers;
     }
 
     @GetMapping("/me")
@@ -61,7 +68,16 @@ public class UserProfileController {
                         return null;
                     }
                     String normalized = claimEmail.toLowerCase(Locale.ROOT);
-                    if (normalized.endsWith("@example.invalid")) {
+                    if (seedUsers.isSeedAddress(normalized)) {
+                        if (!seedUsers.allows(normalized)) {
+                            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                                    HttpStatus.BAD_REQUEST,
+                                    "This email address is not allowed"
+                            );
+                            problem.setTitle("Invalid profile");
+                            problem.setProperty("code", "INVALID_PROFILE");
+                            throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
+                        }
                         String localPart = normalized.substring(0, normalized.indexOf('@'));
                         return localPart + ".example.invalid@uce.edu.ec";
                     }
@@ -76,6 +92,18 @@ public class UserProfileController {
             problem.setTitle("Invalid profile");
             problem.setProperty("code", "INVALID_PROFILE");
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
+        }
+
+        // An existing profile can only be taken over by email when the token proves the email is verified.
+        boolean emailVerified = Boolean.TRUE.equals(jwt.getClaims().get("email_verified"));
+        if (existing.isEmpty() && !emailVerified && profiles.emailExists(email)) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.FORBIDDEN,
+                    "Verify your email before linking an existing profile"
+            );
+            problem.setTitle("Email not verified");
+            problem.setProperty("code", "EMAIL_NOT_VERIFIED");
+            throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
         }
 
         StudentProfile updated = new StudentProfile(
@@ -107,7 +135,7 @@ public class UserProfileController {
         }
         String tokenEmail = text(jwt, "email");
         var stored = profiles.findByKeycloakId(jwt.getSubject());
-        String resolvedEmail = tokenEmail != null && tokenEmail.toLowerCase(Locale.ROOT).endsWith("@example.invalid")
+        String resolvedEmail = tokenEmail != null && seedUsers.allows(tokenEmail)
                 ? tokenEmail
                 : stored.map(StudentProfile::email).orElse(tokenEmail);
         return new ProfileResponse(

@@ -1,12 +1,14 @@
 package com.mentor.users.presentation;
 
 import com.mentor.users.application.ActivateTutorRoleUseCase;
+import com.mentor.users.application.SeedUserPolicy;
 import com.mentor.users.application.UserProfileRepository;
 import com.mentor.users.domain.StudentProfile;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -17,7 +19,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class UserProfileControllerTests {
     private final UserProfileController controller = new UserProfileController(
             Mockito.mock(UserProfileRepository.class),
-            Mockito.mock(ActivateTutorRoleUseCase.class));
+            Mockito.mock(ActivateTutorRoleUseCase.class),
+            new SeedUserPolicy(true, Set.of("student@example.invalid")));
 
     @Test void projectsVerifiedClaimsAndOnlyKnownGrantedRoles() {
         var jwt = jwt(Map.of("name", "Local Student", "email", "student@example.invalid",
@@ -46,7 +49,7 @@ class UserProfileControllerTests {
         var repository = Mockito.mock(UserProfileRepository.class);
         Mockito.when(repository.findByKeycloakId("student-id")).thenReturn(Optional.of(
                 new StudentProfile("student-id", "student@uce.edu.ec", "Stored Student", "Engineering", Instant.now())));
-        var profile = new UserProfileController(repository, Mockito.mock(ActivateTutorRoleUseCase.class))
+        var profile = new UserProfileController(repository, Mockito.mock(ActivateTutorRoleUseCase.class), SeedUserPolicy.disabled())
                 .me(jwt(Map.of()), new TestingAuthenticationToken("student", null, "ROLE_STUDENT"));
         assertEquals("Engineering", profile.career());
         assertEquals("Stored Student", profile.fullName());
@@ -63,6 +66,61 @@ class UserProfileControllerTests {
         assertNull(profile.email());
         assertNull(profile.career());
         assertFalse(profile.emailVerified());
+    }
+
+    @Test void seedAddressIsRefusedWhenSeedUsersAreDisabled() {
+        var repository = Mockito.mock(UserProfileRepository.class);
+        var disabled = new UserProfileController(repository, Mockito.mock(ActivateTutorRoleUseCase.class),
+                SeedUserPolicy.disabled());
+        var jwt = jwt(Map.of("email", "student@example.invalid", "email_verified", true));
+
+        var error = assertThrows(org.springframework.web.ErrorResponseException.class, () -> disabled.updateMe(
+                jwt, new TestingAuthenticationToken("student", null, "ROLE_STUDENT"),
+                new UserProfileController.UpdateProfileRequest("Local Student", "Sistemas")));
+
+        assertEquals(400, error.getStatusCode().value());
+        assertEquals("INVALID_PROFILE", error.getBody().getProperties().get("code"));
+        Mockito.verify(repository, Mockito.never()).upsertProfile(Mockito.any());
+    }
+
+    @Test void seedAddressOutsideTheAllowListIsRefusedEvenWhenEnabled() {
+        var repository = Mockito.mock(UserProfileRepository.class);
+        var enabled = new UserProfileController(repository, Mockito.mock(ActivateTutorRoleUseCase.class),
+                new SeedUserPolicy(true, Set.of("student@example.invalid")));
+        var jwt = jwt(Map.of("email", "attacker@example.invalid", "email_verified", true));
+
+        var error = assertThrows(org.springframework.web.ErrorResponseException.class, () -> enabled.updateMe(
+                jwt, new TestingAuthenticationToken("student", null, "ROLE_STUDENT"),
+                new UserProfileController.UpdateProfileRequest("Local Student", "Sistemas")));
+
+        assertEquals(400, error.getStatusCode().value());
+        Mockito.verify(repository, Mockito.never()).upsertProfile(Mockito.any());
+    }
+
+    @Test void knownSeedAddressIsMappedToAnInstitutionalEmailWhenEnabled() {
+        var repository = Mockito.mock(UserProfileRepository.class);
+        var enabled = new UserProfileController(repository, Mockito.mock(ActivateTutorRoleUseCase.class),
+                new SeedUserPolicy(true, Set.of("student@example.invalid")));
+        var jwt = jwt(Map.of("email", "Student@Example.Invalid", "email_verified", true));
+
+        enabled.updateMe(jwt, new TestingAuthenticationToken("student", null, "ROLE_STUDENT"),
+                new UserProfileController.UpdateProfileRequest("Local Student", "Sistemas"));
+
+        var saved = org.mockito.ArgumentCaptor.forClass(StudentProfile.class);
+        Mockito.verify(repository).upsertProfile(saved.capture());
+        assertEquals("student.example.invalid@uce.edu.ec", saved.getValue().email());
+    }
+
+    @Test void realInstitutionalEmailsAreNotAffectedByTheSeedPolicy() {
+        var repository = Mockito.mock(UserProfileRepository.class);
+        var disabled = new UserProfileController(repository, Mockito.mock(ActivateTutorRoleUseCase.class),
+                SeedUserPolicy.disabled());
+        var jwt = jwt(Map.of("email", "ana@uce.edu.ec", "email_verified", true));
+
+        disabled.updateMe(jwt, new TestingAuthenticationToken("student", null, "ROLE_STUDENT"),
+                new UserProfileController.UpdateProfileRequest("Ana Real", "Sistemas"));
+
+        Mockito.verify(repository).upsertProfile(Mockito.any(StudentProfile.class));
     }
 
     private Jwt jwt(Map<String, Object> claims) {
