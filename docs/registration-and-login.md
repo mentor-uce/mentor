@@ -58,6 +58,20 @@ the SPA directs users to login when no email was sent. Accounts remain unverifie
 until Keycloak verifies ownership. Disabled or failed email delivery never sets
 `emailVerified=true` and does not prevent an already-created account from logging in.
 
+### Realm SMTP (MEN-157)
+
+`mentor-realm.json` reads its `smtpServer` from environment placeholders
+(`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`) with STARTTLS
+on port 587, enables "Forgot password" and sets `verifyEmail` from
+`KEYCLOAK_VERIFY_EMAIL` (default `false`). Locally all of them stay empty, so
+nothing changes. In QA the deploy job copies the `qa` environment secrets into the
+`keycloak` container of the ECS task definition and sets `KEYCLOAK_VERIFY_EMAIL=true`.
+While `verifyEmail` is on, an unverified account must confirm its email before it
+can log in. Keycloak imports the realm only when it does not exist yet, so an
+already-imported realm must get the same settings once in the admin console
+(Realm settings > Email and Login). Amazon SES in sandbox only delivers to verified
+recipients.
+
 ## Validation
 
 Backend HTTP tests exercise real PostgreSQL/Redis, validation, duplicates and
