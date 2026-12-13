@@ -138,6 +138,39 @@ public class Booking {
         );
     }
 
+    public boolean isTutor(String keycloakId) {
+        return tutorKeycloakId.equals(keycloakId);
+    }
+
+    /** A request can be answered by the tutor while it is PENDING and has not started yet. */
+    public boolean canBeAnswered(Instant now) {
+        return status == BookingStatus.PENDING && now.isBefore(startsAt);
+    }
+
+    /** Returns a CONFIRMED copy. Only a PENDING booking that has not started can be confirmed. */
+    public Booking confirm(Instant now) {
+        if (!canBeAnswered(now)) {
+            throw new IllegalStateException("Booking cannot be confirmed in its current state");
+        }
+        return new Booking(
+                id, serviceId, slotId, studentKeycloakId, tutorKeycloakId, startsAt, endsAt,
+                BookingStatus.CONFIRMED, note, agreedPriceCents, reasonCode,
+                cancellationActor, cancellationReason, createdAt, now
+        );
+    }
+
+    /** Returns a REJECTED copy that keeps the tutor's optional reason. */
+    public Booking reject(String reason, Instant now) {
+        if (!canBeAnswered(now)) {
+            throw new IllegalStateException("Booking cannot be rejected in its current state");
+        }
+        return new Booking(
+                id, serviceId, slotId, studentKeycloakId, tutorKeycloakId, startsAt, endsAt,
+                BookingStatus.REJECTED, note, agreedPriceCents, reasonCode,
+                cancellationActor, reason, createdAt, now
+        );
+    }
+
     public boolean paymentRequired() {
         return agreedPriceCents > 0;
     }

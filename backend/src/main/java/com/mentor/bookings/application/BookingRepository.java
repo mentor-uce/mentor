@@ -28,6 +28,13 @@ public interface BookingRepository {
 
     boolean existsConfirmedForSlot(UUID slotId);
 
+    /**
+     * Rejects every other PENDING booking of the slot with the given reason code (used when one is confirmed).
+     *
+     * @return how many bookings were rejected
+     */
+    int rejectOtherPendingForSlot(UUID slotId, UUID confirmedBookingId, String reasonCode, Instant now);
+
     boolean existsActiveForStudentAndSlot(String studentKeycloakId, UUID slotId);
 
     /**
