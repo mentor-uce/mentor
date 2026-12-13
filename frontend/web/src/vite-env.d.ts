@@ -43,6 +43,8 @@ interface ImportMetaEnv {
   readonly VITE_SOCKET_PATH?: string;
   readonly VITE_WS_URL?: string;
   readonly VITE_STUN_URL?: string;
+  readonly VITE_ENABLE_DEVTOOLS?: string;
+  readonly VITE_ENABLE_SOURCEMAPS?: string;
 }
 
 interface ImportMeta {

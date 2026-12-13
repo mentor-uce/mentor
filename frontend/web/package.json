@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:qa": "tsc -b && vite build --mode qa",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
@@ -14,6 +15,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query-devtools": "^5.108.7",
     "axios": "^1.21.1",
     "keycloak-js": "^26.2.5",
     "react": "^19.0.0",
