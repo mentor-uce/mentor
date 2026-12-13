@@ -126,7 +126,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
     if (!selected || !canRequestBooking || bookingMutation.isPending) return;
     onRequest?.(service, selected);
     bookingMutation.mutate(
-      { serviceId: service.id, scheduleId: selected.id },
+      { serviceId: service.id, slotId: selected.id },
       {
         onSuccess: () => {
           setSelectedId(null);

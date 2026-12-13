@@ -17,15 +17,21 @@ function createWrapper(queryClient: QueryClient) {
 const mockPendingBooking: BookingResponse = {
   id: 'booking-1',
   serviceId: 'service-1',
-  scheduleId: 'slot-1',
-  studentId: 'student-1',
-  tutorId: 'tutor-1',
+  slotId: 'slot-1',
+  studentKeycloakId: 'student-kc-1',
+  tutorKeycloakId: 'tutor-kc-1',
+  startsAt: '2026-12-14T16:00:00Z',
+  endsAt: '2026-12-14T17:00:00Z',
+  note: null,
+  agreedPriceCents: 0,
+  paymentRequired: false,
   status: 'PENDING',
+  allowedActions: ['CANCEL'],
   createdAt: '2026-12-13T10:00:00Z',
 };
 
 describe('useCreateBookingMutation', () => {
-  it('sends an Idempotency-Key, returns PENDING booking, and invalidates schedules and my bookings', async () => {
+  it('sends slotId with Idempotency-Key, returns PENDING booking, and invalidates schedules and my bookings', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
@@ -40,12 +46,12 @@ describe('useCreateBookingMutation', () => {
     });
 
     await act(async () => {
-      await result.current.mutateAsync({ serviceId: 'service-1', scheduleId: 'slot-1' });
+      await result.current.mutateAsync({ serviceId: 'service-1', slotId: 'slot-1' });
     });
 
     expect(port.createBooking).toHaveBeenCalledTimes(1);
     const [payload, options] = vi.mocked(port.createBooking).mock.calls[0];
-    expect(payload).toEqual({ serviceId: 'service-1', scheduleId: 'slot-1' });
+    expect(payload).toEqual({ serviceId: 'service-1', slotId: 'slot-1', note: undefined });
     expect(options.idempotencyKey).toMatch(/^[0-9a-f-]{10,}$/i);
     await waitFor(() => expect(result.current.data?.status).toBe('PENDING'));
 
@@ -78,12 +84,12 @@ describe('useCreateBookingMutation', () => {
 
     await act(async () => {
       await expect(
-        result.current.mutateAsync({ serviceId: 'service-1', scheduleId: 'slot-1' }),
+        result.current.mutateAsync({ serviceId: 'service-1', slotId: 'slot-1' }),
       ).rejects.toThrow('Network error');
     });
 
     await act(async () => {
-      await result.current.mutateAsync({ serviceId: 'service-1', scheduleId: 'slot-1' });
+      await result.current.mutateAsync({ serviceId: 'service-1', slotId: 'slot-1' });
     });
 
     expect(port.createBooking).toHaveBeenCalledTimes(2);
@@ -101,7 +107,7 @@ describe('useCreateBookingMutation', () => {
       createBooking: vi
         .fn()
         .mockRejectedValueOnce(new DuplicateBookingError())
-        .mockResolvedValueOnce({ ...mockPendingBooking, scheduleId: 'slot-2' }),
+        .mockResolvedValueOnce({ ...mockPendingBooking, slotId: 'slot-2' }),
     };
 
     const { result } = renderHook(() => useCreateBookingMutation(port), {
@@ -110,12 +116,12 @@ describe('useCreateBookingMutation', () => {
 
     await act(async () => {
       await expect(
-        result.current.mutateAsync({ serviceId: 'service-1', scheduleId: 'slot-1' }),
+        result.current.mutateAsync({ serviceId: 'service-1', slotId: 'slot-1' }),
       ).rejects.toBeInstanceOf(DuplicateBookingError);
     });
 
     await act(async () => {
-      await result.current.mutateAsync({ serviceId: 'service-1', scheduleId: 'slot-2' });
+      await result.current.mutateAsync({ serviceId: 'service-1', slotId: 'slot-2' });
     });
 
     const slot1Key = vi.mocked(port.createBooking).mock.calls[0][1].idempotencyKey;
@@ -139,7 +145,7 @@ describe('useCreateBookingMutation', () => {
 
     await act(async () => {
       await expect(
-        result.current.mutateAsync({ serviceId: 'service-1', scheduleId: 'slot-1' }),
+        result.current.mutateAsync({ serviceId: 'service-1', slotId: 'slot-1' }),
       ).rejects.toBeInstanceOf(SlotTakenError);
     });
 
@@ -148,5 +154,3 @@ describe('useCreateBookingMutation', () => {
     });
   });
 });
-
-

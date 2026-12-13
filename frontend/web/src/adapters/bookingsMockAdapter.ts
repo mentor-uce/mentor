@@ -22,22 +22,31 @@ export class BookingsMockAdapter implements BookingsPort {
   ): Promise<BookingResponse> {
     await new Promise((resolve) => setTimeout(resolve, 250));
 
-    if (this.takenSlots.has(payload.scheduleId)) {
+    if (this.takenSlots.has(payload.slotId)) {
       throw new SlotTakenError();
     }
-    if (this.requestedSlots.has(payload.scheduleId)) {
+    if (this.requestedSlots.has(payload.slotId)) {
       throw new DuplicateBookingError();
     }
 
-    this.requestedSlots.add(payload.scheduleId);
+    this.requestedSlots.add(payload.slotId);
+    const now = new Date();
+    const endsAt = new Date(now.getTime() + 60 * 60 * 1000);
+
     return {
-      id: `booking-${payload.scheduleId}`,
+      id: `booking-${payload.slotId}`,
       serviceId: payload.serviceId,
-      scheduleId: payload.scheduleId,
-      studentId: 'mock-student-id',
-      tutorId: 'mock-tutor-id',
+      slotId: payload.slotId,
+      studentKeycloakId: 'mock-student-keycloak-id',
+      tutorKeycloakId: 'mock-tutor-keycloak-id',
+      startsAt: now.toISOString(),
+      endsAt: endsAt.toISOString(),
+      note: payload.note ?? null,
+      agreedPriceCents: 0,
+      paymentRequired: false,
       status: 'PENDING',
-      createdAt: new Date().toISOString(),
+      allowedActions: ['CANCEL'],
+      createdAt: now.toISOString(),
     };
   }
 }

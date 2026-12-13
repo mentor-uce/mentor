@@ -19,14 +19,15 @@ function generateIdempotencyKey(): string {
 
 export interface RequestBookingVariables {
   readonly serviceId: string;
-  readonly scheduleId: string;
+  readonly slotId: string;
+  readonly note?: string | null;
 }
 
 /**
  * TanStack Query mutation for `POST /api/v1/bookings` (MEN-192).
  *
  * Guarantees one `Idempotency-Key` UUID per booking attempt and reuses that exact
- * key across retries for the same `(serviceId, scheduleId)` attempt.
+ * key across retries for the same `(serviceId, slotId)` attempt.
  * Invalidates service schedules, service detail, and `['bookings', 'mine']` on success.
  */
 export function useCreateBookingMutation(port: BookingsPort = bookingsApiAdapter) {
@@ -38,8 +39,8 @@ export function useCreateBookingMutation(port: BookingsPort = bookingsApiAdapter
   }, []);
 
   const mutation = useMutation<BookingResponse, Error, RequestBookingVariables>({
-    mutationFn: async ({ serviceId, scheduleId }) => {
-      const targetKey = `${serviceId}:${scheduleId}`;
+    mutationFn: async ({ serviceId, slotId, note }) => {
+      const targetKey = `${serviceId}:${slotId}`;
       if (!attemptRef.current || attemptRef.current.targetKey !== targetKey) {
         attemptRef.current = {
           targetKey,
@@ -48,7 +49,7 @@ export function useCreateBookingMutation(port: BookingsPort = bookingsApiAdapter
       }
 
       return port.createBooking(
-        { serviceId, scheduleId },
+        { serviceId, slotId, note },
         { idempotencyKey: attemptRef.current.idempotencyKey },
       );
     },

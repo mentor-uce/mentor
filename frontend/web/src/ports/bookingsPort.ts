@@ -2,16 +2,23 @@ export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'REJECTED';
 
 export interface CreateBookingPayload {
   readonly serviceId: string;
-  readonly scheduleId: string;
+  readonly slotId: string;
+  readonly note?: string | null;
 }
 
 export interface BookingResponse {
   readonly id: string;
   readonly serviceId: string;
-  readonly scheduleId: string;
-  readonly studentId: string;
-  readonly tutorId: string;
+  readonly slotId: string;
+  readonly studentKeycloakId: string;
+  readonly tutorKeycloakId: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly note: string | null;
+  readonly agreedPriceCents: number;
+  readonly paymentRequired: boolean;
   readonly status: BookingStatus;
+  readonly allowedActions: readonly string[];
   readonly createdAt: string;
 }
 

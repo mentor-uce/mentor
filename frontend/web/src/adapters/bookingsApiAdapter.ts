@@ -11,10 +11,16 @@ import { buildApiRequestConfig, httpClient, normalizeApiError } from '@/services
 interface BookingApiDto {
   readonly id: string;
   readonly serviceId: string;
-  readonly scheduleId: string;
-  readonly studentId: string;
-  readonly tutorId: string;
+  readonly slotId: string;
+  readonly studentKeycloakId: string;
+  readonly tutorKeycloakId: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly note: string | null;
+  readonly agreedPriceCents: number;
+  readonly paymentRequired: boolean;
   readonly status: BookingStatus;
+  readonly allowedActions?: readonly string[];
   readonly createdAt: string;
 }
 
@@ -22,18 +28,24 @@ function mapBooking(dto: BookingApiDto): BookingResponse {
   return {
     id: dto.id,
     serviceId: dto.serviceId,
-    scheduleId: dto.scheduleId,
-    studentId: dto.studentId,
-    tutorId: dto.tutorId,
+    slotId: dto.slotId,
+    studentKeycloakId: dto.studentKeycloakId,
+    tutorKeycloakId: dto.tutorKeycloakId,
+    startsAt: dto.startsAt,
+    endsAt: dto.endsAt,
+    note: dto.note ?? null,
+    agreedPriceCents: dto.agreedPriceCents,
+    paymentRequired: dto.paymentRequired,
     status: dto.status,
+    allowedActions: dto.allowedActions ?? [],
     createdAt: dto.createdAt,
   };
 }
 
 /**
- * `BookingsPort` implementation over `POST /api/v1/bookings` (Contract 2.3.1).
- * Forwards the per-attempt `Idempotency-Key` header and translates 409 conflict
- * codes (`SLOT_TAKEN` and `DUPLICATE_BOOKING`) into domain errors.
+ * `BookingsPort` implementation over `POST /api/v1/bookings` (Contract 2.3.1 / MEN-189).
+ * Sends `{ serviceId, slotId }` with the per-attempt `Idempotency-Key` header and translates
+ * 409 conflict codes (`SLOT_TAKEN` and `DUPLICATE_BOOKING`) into domain errors.
  */
 export class BookingsApiAdapter implements BookingsPort {
   async createBooking(
@@ -45,7 +57,8 @@ export class BookingsApiAdapter implements BookingsPort {
         '/bookings',
         {
           serviceId: payload.serviceId,
-          scheduleId: payload.scheduleId,
+          slotId: payload.slotId,
+          ...(payload.note !== undefined ? { note: payload.note } : {}),
         },
         buildApiRequestConfig({
           idempotencyKey: options.idempotencyKey,
