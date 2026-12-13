@@ -51,7 +51,9 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            @Value("${mentor.openapi.public-docs:false}") boolean publicApiDocs) throws Exception {
         var authentication = new JwtAuthenticationConverter();
         authentication.setJwtGrantedAuthoritiesConverter(new KeycloakRoleConverter());
         var bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
@@ -72,14 +74,20 @@ public class SecurityConfiguration {
                         .accessDeniedHandler((request, response, accessDeniedException) ->
                                 writeProblemResponse(request, response, HttpServletResponse.SC_FORBIDDEN,
                                         "Forbidden", "Access is denied", "FORBIDDEN")))
-                .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/auth/register").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/api/v1/hello",
-                                "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/socket.io", "/socket.io/").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/settings/public").permitAll()
-                        .requestMatchers("/actuator/**").denyAll()
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(requests -> {
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/auth/register").permitAll();
+                    requests.requestMatchers("/actuator/health", "/actuator/health/**", "/api/v1/hello").permitAll();
+                    if (publicApiDocs) {
+                        // Read-only documentation (MEN-160): only GET, and only where the profile enables it.
+                        requests.requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**",
+                                "/v3/api-docs.yaml").permitAll();
+                    }
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/socket.io", "/socket.io/").permitAll();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/settings/public").permitAll();
+                    requests.requestMatchers("/actuator/**").denyAll();
+                    requests.anyRequest().authenticated();
+                })
                 .oauth2ResourceServer(resource -> resource
                         .authenticationEntryPoint(unauthorizedEntryPoint)
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(authentication)))
