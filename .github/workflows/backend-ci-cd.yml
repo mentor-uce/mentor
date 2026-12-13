@@ -79,6 +79,15 @@ jobs:
         if: steps.exists.outputs.found == 'true'
         run: mvn -B verify
 
+      # MEN-179: when the exported OpenAPI differs from the committed contract, keep what the app exported.
+      - name: Upload the exported OpenAPI when the contract check fails
+        if: failure() && steps.exists.outputs.found == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-actual
+          path: backend/target/openapi-actual.json
+          if-no-files-found: ignore
+
       - name: Verify local Keycloak realm and PKCE
         if: steps.exists.outputs.found == 'true'
         run: python3 scripts/verify_keycloak.py --backend-jar target/mentor-backend-0.0.1-SNAPSHOT.jar --expect-me
