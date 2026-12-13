@@ -122,6 +122,20 @@ public class PostgresBookingRepository implements BookingRepository {
     }
 
     @Override
+    public int rejectOtherPendingForSlot(UUID slotId, UUID confirmedBookingId, String reasonCode, Instant now) {
+        return jdbcClient.sql("""
+                UPDATE bookings
+                SET status = 'REJECTED', reason_code = :reasonCode, updated_at = :now
+                WHERE slot_id = :slotId AND status = 'PENDING' AND id <> :confirmedId
+                """)
+                .param("reasonCode", reasonCode)
+                .param("now", Timestamp.from(now))
+                .param("slotId", slotId)
+                .param("confirmedId", confirmedBookingId)
+                .update();
+    }
+
+    @Override
     public boolean existsActiveForStudentAndSlot(String studentKeycloakId, UUID slotId) {
         return jdbcClient.sql("""
                 SELECT EXISTS (
