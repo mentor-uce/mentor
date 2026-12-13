@@ -4,11 +4,23 @@
   "displayName": "Mentor",
   "sslRequired": "external",
   "registrationAllowed": false,
-  "resetPasswordAllowed": false,
+  "resetPasswordAllowed": true,
+  "verifyEmail": "${KEYCLOAK_VERIFY_EMAIL:false}",
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "bruteForceProtected": true,
   "defaultSignatureAlgorithm": "RS256",
+  "smtpServer": {
+    "host": "${SMTP_HOST:}",
+    "port": "${SMTP_PORT:587}",
+    "from": "${SMTP_FROM:}",
+    "fromDisplayName": "Mentor",
+    "auth": "true",
+    "user": "${SMTP_USER:}",
+    "password": "${SMTP_PASSWORD:}",
+    "starttls": "true",
+    "ssl": "false"
+  },
   "roles": {
     "realm": [
       {"name": "STUDENT"},
