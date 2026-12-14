@@ -1,0 +1,1941 @@
+{
+  "components": {
+    "schemas": {
+      "BookingResponse": {
+        "properties": {
+          "agreedPriceCents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "allowedActions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cancellationActor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "paymentRequired": {
+            "type": "boolean"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "serviceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "slotId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "studentKeycloakId": {
+            "type": "string"
+          },
+          "tutorKeycloakId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CancelBookingRequest": {
+        "description": "Optional reason for cancelling a booking",
+        "properties": {
+          "reason": {
+            "example": "I can no longer attend",
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CreateBookingRequest": {
+        "description": "Payload to request a free booking",
+        "properties": {
+          "note": {
+            "example": "I need help with limits",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "serviceId": {
+            "example": "550e8400-e29b-41d4-a716-446655440000",
+            "format": "uuid",
+            "type": "string"
+          },
+          "slotId": {
+            "example": "660e8400-e29b-41d4-a716-446655440000",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "serviceId",
+          "slotId"
+        ],
+        "type": "object"
+      },
+      "CreateScheduleRequest": {
+        "description": "Payload to create a UTC availability schedule slot",
+        "properties": {
+          "endsAt": {
+            "example": "2026-12-10T16:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "serviceId": {
+            "example": "550e8400-e29b-41d4-a716-446655440000",
+            "format": "uuid",
+            "type": "string"
+          },
+          "startsAt": {
+            "example": "2026-12-10T15:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "serviceId"
+        ],
+        "type": "object"
+      },
+      "CreateServiceRequest": {
+        "description": "Payload to create a tutoring service",
+        "properties": {
+          "description": {
+            "example": "Sesión práctica de resolución de ejercicios.",
+            "type": "string"
+          },
+          "durationMinutes": {
+            "example": 60,
+            "format": "int32",
+            "type": "integer"
+          },
+          "hourlyPriceCents": {
+            "example": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "meetingPoint": {
+            "example": null,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modality": {
+            "enum": [
+              "IN_PERSON",
+              "VIRTUAL"
+            ],
+            "example": "VIRTUAL",
+            "type": "string"
+          },
+          "subject": {
+            "example": "Cálculo",
+            "type": "string"
+          },
+          "title": {
+            "example": "Cálculo Diferencial - Derivadas y Límites",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "HelloResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MeResponse": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PageDtoBookingResponse": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/BookingResponse"
+            },
+            "type": "array"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageDtoScheduleResponse": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleResponse"
+            },
+            "type": "array"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageDtoServiceResponse": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceResponse"
+            },
+            "type": "array"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ProfileResponse": {
+        "properties": {
+          "career": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "RejectBookingRequest": {
+        "description": "Optional reason for rejecting a booking request",
+        "properties": {
+          "reason": {
+            "example": "I am not available at that time",
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Request": {
+        "properties": {
+          "career": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Result": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "verificationEmailSent": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ScheduleResponse": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "serviceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tutorKeycloakId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ServiceResponse": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "freeSlotCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "hourlyPriceCents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "meetingPoint": {
+            "type": "string"
+          },
+          "modality": {
+            "enum": [
+              "IN_PERSON",
+              "VIRTUAL"
+            ],
+            "type": "string"
+          },
+          "nextAvailableSlotAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sessionPriceCents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tutor": {
+            "$ref": "#/components/schemas/TutorSummary"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Status": {
+        "properties": {
+          "chargesEnabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "testMode": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "TutorRoleResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "tokenRefreshRequired": {
+            "type": "boolean"
+          },
+          "user": {
+            "$ref": "#/components/schemas/ProfileResponse"
+          }
+        },
+        "type": "object"
+      },
+      "TutorSummary": {
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateProfileRequest": {
+        "properties": {
+          "career": {
+            "maxLength": 160,
+            "minLength": 0,
+            "type": "string"
+          },
+          "fullName": {
+            "maxLength": 200,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "career",
+          "fullName"
+        ],
+        "type": "object"
+      },
+      "UpdateServiceRequest": {
+        "description": "Payload to update an existing tutoring service",
+        "properties": {
+          "description": {
+            "example": "Resolución intensiva de problemas tipo examen.",
+            "type": "string"
+          },
+          "durationMinutes": {
+            "example": 45,
+            "format": "int32",
+            "type": "integer"
+          },
+          "hourlyPriceCents": {
+            "example": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "meetingPoint": {
+            "example": null,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modality": {
+            "enum": [
+              "IN_PERSON",
+              "VIRTUAL"
+            ],
+            "example": "VIRTUAL",
+            "type": "string"
+          },
+          "subject": {
+            "example": "Cálculo",
+            "type": "string"
+          },
+          "title": {
+            "example": "Cálculo Diferencial - Repaso Final",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Peer tutoring API for Universidad Central del Ecuador.",
+    "title": "Mentor API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "me_1",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "auth-controller"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "registration-controller"
+        ]
+      }
+    },
+    "/api/v1/bookings": {
+      "post": {
+        "description": "Creates a PENDING booking for a free service slot. A PENDING booking does not lock the slot. The Idempotency-Key header (UUID) is mandatory: repeating the same key and payload returns the same booking.",
+        "operationId": "create_2",
+        "parameters": [
+          {
+            "description": "UUID that makes the request safe to retry",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Booking created in PENDING state"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "IDEMPOTENCY_KEY_REQUIRED, VALIDATION_ERROR, PAID_BOOKINGS_DISABLED, SERVICE_NOT_AVAILABLE, SLOT_SERVICE_MISMATCH, SLOT_DURATION_MISMATCH or SLOT_IN_PAST"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN (not a STUDENT) or CANNOT_BOOK_OWN_SERVICE"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND (service or slot)"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "SLOT_TAKEN, DUPLICATE_BOOKING, IDEMPOTENCY_KEY_REUSED or REQUEST_IN_PROGRESS"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Request a free booking",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/mine": {
+      "get": {
+        "description": "Lists only the caller's own bookings, newest start first. role defaults to STUDENT (TUTOR only when the account has no STUDENT role). status is optional.",
+        "operationId": "mine_1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDtoBookingResponse"
+                }
+              }
+            },
+            "description": "Page of bookings"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDtoBookingResponse"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (role, status, page or size)"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDtoBookingResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN (the caller does not have the requested role)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List my bookings",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}/cancel": {
+      "post": {
+        "description": "Either participant can cancel a PENDING or CONFIRMED booking before it starts. Cancelling a CONFIRMED booking frees the slot.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelBookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Booking cancelled, with cancellationActor"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (reason longer than 500 characters)"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN (not a participant)"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "INVALID_BOOKING_TRANSITION (already started or not cancellable)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cancel a booking",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}/confirm": {
+      "post": {
+        "description": "The tutor of the booking confirms a PENDING request that has not started. The slot becomes locked and every other PENDING request for it is REJECTED with reasonCode SLOT_ASSIGNED_TO_ANOTHER_BOOKING.",
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Booking confirmed"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN (not the tutor of this booking)"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "SLOT_TAKEN or INVALID_BOOKING_TRANSITION"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Confirm a booking request (tutor)",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}/reject": {
+      "post": {
+        "description": "The tutor of the booking declines a PENDING request that has not started, with an optional reason.",
+        "operationId": "reject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectBookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Booking rejected"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (reason longer than 500 characters)"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN (not the tutor of this booking)"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "INVALID_BOOKING_TRANSITION"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reject a booking request (tutor)",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/hello": {
+      "get": {
+        "operationId": "hello",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelloResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Check that the Mentor API is responding",
+        "tags": [
+          "hello-controller"
+        ]
+      }
+    },
+    "/api/v1/payments/status": {
+      "get": {
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "payment-status-controller"
+        ]
+      }
+    },
+    "/api/v1/schedules": {
+      "post": {
+        "description": "Creates a future UTC availability slot (15 to 180 minutes) for a TUTOR without overlapping existing active slots.",
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "CreateUtcSlotExample": {
+                  "description": "CreateUtcSlotExample",
+                  "value": {
+                    "endsAt": "2026-12-10T16:00:00Z",
+                    "serviceId": "550e8400-e29b-41d4-a716-446655440000",
+                    "startsAt": "2026-12-10T15:00:00Z"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "CreatedScheduleSlot": {
+                    "description": "CreatedScheduleSlot",
+                    "value": {
+                      "createdAt": "2026-12-09T05:00:00Z",
+                      "endsAt": "2026-12-10T16:00:00Z",
+                      "id": "660e8400-e29b-41d4-a716-446655440000",
+                      "serviceId": "550e8400-e29b-41d4-a716-446655440000",
+                      "startsAt": "2026-12-10T15:00:00Z",
+                      "status": "AVAILABLE",
+                      "tutorKeycloakId": "user-tutor-1",
+                      "updatedAt": "2026-12-09T05:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description": "Schedule slot created"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description": "Missing serviceId, invalid duration (INVALID_SLOT_DURATION), time order, or past startsAt (SLOT_IN_PAST)"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description": "Only TUTOR service owners can create schedules"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description": "Referenced service not found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description": "Schedule slot overlaps with an existing slot (SCHEDULE_OVERLAP)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create an availability schedule slot",
+        "tags": [
+          "Schedules"
+        ]
+      }
+    },
+    "/api/v1/schedules/mine": {
+      "get": {
+        "operationId": "mine",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List active availability slots for the authenticated tutor",
+        "tags": [
+          "Schedules"
+        ]
+      }
+    },
+    "/api/v1/schedules/{id}": {
+      "delete": {
+        "description": "Deletes a schedule slot owned by the authenticated tutor.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Schedule slot deleted"
+          },
+          "403": {
+            "description": "Only the owner can delete this schedule slot"
+          },
+          "404": {
+            "description": "Schedule slot not found"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete an availability schedule slot",
+        "tags": [
+          "Schedules"
+        ]
+      }
+    },
+    "/api/v1/services": {
+      "get": {
+        "description": "Lists active tutoring services with optional text search, subject, modality, price range, availability window, sorting, and pagination.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "Case-insensitive substring filter on subject",
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter services with available slots starting at or after this UTC ISO-8601 instant",
+            "in": "query",
+            "name": "availableFrom",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter services with available slots starting at or before this UTC ISO-8601 instant",
+            "in": "query",
+            "name": "availableTo",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Free-text search across title, subject, and description",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum total session price in USD cents",
+            "in": "query",
+            "name": "maxPriceCents",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Minimum total session price in USD cents",
+            "in": "query",
+            "name": "minPriceCents",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Service modality filter (VIRTUAL or IN_PERSON)",
+            "in": "query",
+            "name": "modality",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort criteria (e.g. createdAt,desc, title,asc, sessionPriceCents,asc, nextAvailableSlotAt,asc)",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "createdAt,desc",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDtoServiceResponse"
+                }
+              }
+            },
+            "description": "Services page returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDtoServiceResponse"
+                }
+              }
+            },
+            "description": "Invalid filter, sort, or pagination parameters"
+          }
+        },
+        "summary": "Search active tutoring services",
+        "tags": [
+          "Services"
+        ]
+      },
+      "post": {
+        "description": "Creates a new service for the authenticated TUTOR. Validates modality, duration (15-180 min), and pricing rules.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "InPersonSession": {
+                  "description": "InPersonSession",
+                  "value": {
+                    "description": "Acompañamiento presencial en biblioteca de la facultad.",
+                    "durationMinutes": 90,
+                    "hourlyPriceCents": 0,
+                    "meetingPoint": "Biblioteca Central UCE - Mesa 4",
+                    "modality": "IN_PERSON",
+                    "subject": "Programación",
+                    "title": "Estructuras de Datos en Java"
+                  }
+                },
+                "VirtualFreeSession": {
+                  "description": "VirtualFreeSession",
+                  "value": {
+                    "description": "Sesión práctica de resolución de ejercicios y preparación de exámenes.",
+                    "durationMinutes": 60,
+                    "hourlyPriceCents": 0,
+                    "meetingPoint": null,
+                    "modality": "VIRTUAL",
+                    "subject": "Cálculo",
+                    "title": "Cálculo Diferencial - Derivadas y Límites"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateServiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "CreatedVirtualService": {
+                    "description": "CreatedVirtualService",
+                    "value": {
+                      "createdAt": "2026-12-08T18:00:00Z",
+                      "currency": "USD",
+                      "description": "Sesión práctica de resolución de ejercicios y preparación de exámenes.",
+                      "durationMinutes": 60,
+                      "freeSlotCount": 0,
+                      "hourlyPriceCents": 0,
+                      "id": "550e8400-e29b-41d4-a716-446655440000",
+                      "meetingPoint": null,
+                      "modality": "VIRTUAL",
+                      "nextAvailableSlotAt": null,
+                      "sessionPriceCents": 0,
+                      "subject": "Cálculo",
+                      "title": "Cálculo Diferencial - Derivadas y Límites",
+                      "tutor": {
+                        "fullName": "Tutor Ejemplo",
+                        "id": "user-tutor-1"
+                      },
+                      "updatedAt": "2026-12-08T18:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Service created"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Invalid price, modality, or request fields"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Only TUTOR users can create services"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a tutoring service",
+        "tags": [
+          "Services"
+        ]
+      }
+    },
+    "/api/v1/services/mine": {
+      "get": {
+        "operationId": "getMine",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDtoServiceResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List services created by the authenticated tutor",
+        "tags": [
+          "Services"
+        ]
+      }
+    },
+    "/api/v1/services/{id}": {
+      "get": {
+        "operationId": "getById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Service found"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Service not found"
+          }
+        },
+        "summary": "Get service details by ID",
+        "tags": [
+          "Services"
+        ]
+      },
+      "put": {
+        "description": "Updates a service owned by the authenticated tutor.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "UpdateServiceExample": {
+                  "description": "UpdateServiceExample",
+                  "value": {
+                    "description": "Resolución intensiva de problemas tipo examen.",
+                    "durationMinutes": 45,
+                    "hourlyPriceCents": 0,
+                    "meetingPoint": null,
+                    "modality": "VIRTUAL",
+                    "subject": "Cálculo",
+                    "title": "Cálculo Diferencial - Repaso Final"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UpdateServiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Service updated"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Invalid price, modality, or request fields"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Only the service owner can update this service"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Service not found"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Service already has scheduled slots (SERVICE_HAS_SCHEDULES)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Update an existing tutoring service",
+        "tags": [
+          "Services"
+        ]
+      }
+    },
+    "/api/v1/services/{id}/schedules": {
+      "get": {
+        "description": "Returns future AVAILABLE schedule slots for the specified tutoring service, ordered by startsAt then id.",
+        "operationId": "listSchedules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDtoScheduleResponse"
+                }
+              }
+            },
+            "description": "Available schedules returned"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDtoScheduleResponse"
+                }
+              }
+            },
+            "description": "Invalid pagination parameters"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDtoScheduleResponse"
+                }
+              }
+            },
+            "description": "Service not found"
+          }
+        },
+        "summary": "List available schedules for a service",
+        "tags": [
+          "Services"
+        ]
+      }
+    },
+    "/api/v1/settings/public": {
+      "get": {
+        "description": "Returns public limits and flags such as maxHourlyPriceCents and paidBookingsEnabled.",
+        "operationId": "getPublicSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "maxHourlyPriceCents": 0,
+                  "paidBookingsEnabled": false
+                }
+              }
+            },
+            "description": "Public settings retrieved"
+          }
+        },
+        "summary": "Get public service and booking settings",
+        "tags": [
+          "Public Settings"
+        ]
+      }
+    },
+    "/api/v1/test/admin": {
+      "get": {
+        "operationId": "admin",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "security-probe"
+        ]
+      }
+    },
+    "/api/v1/test/secured": {
+      "get": {
+        "operationId": "secured",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "security-probe"
+        ]
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get authenticated user profile",
+        "tags": [
+          "user-profile-controller"
+        ]
+      },
+      "put": {
+        "operationId": "updateMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Update authenticated user profile",
+        "tags": [
+          "user-profile-controller"
+        ]
+      }
+    },
+    "/api/v1/users/me/tutor-role": {
+      "post": {
+        "operationId": "activateTutorRole",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorRoleResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Activate tutor role for verified student account",
+        "tags": [
+          "user-profile-controller"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "description": "Free tutoring session bookings (first slice)",
+      "name": "Bookings"
+    },
+    {
+      "description": "Public configuration parameters for catalog and service creation",
+      "name": "Public Settings"
+    },
+    {
+      "description": "Tutor availability slots management in UTC",
+      "name": "Schedules"
+    },
+    {
+      "description": "Tutoring services management endpoints",
+      "name": "Services"
+    }
+  ]
+}
