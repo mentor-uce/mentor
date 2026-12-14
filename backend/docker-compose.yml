@@ -81,6 +81,13 @@ services:
       KC_HOSTNAME_STRICT: "false"
       MENTOR_APP_URL: ${VITE_APP_URL:-http://localhost:5173}
       MENTOR_LANDING_URL: ${VITE_LANDING_URL:-http://localhost:4321}
+      # Optional realm SMTP (MEN-157). Empty locally: no emails are sent and verifyEmail stays off.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      KEYCLOAK_VERIFY_EMAIL: ${KEYCLOAK_VERIFY_EMAIL:-false}
     ports:
       - "8081:8080"
     volumes:
