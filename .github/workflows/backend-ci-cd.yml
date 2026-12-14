@@ -2,7 +2,8 @@ name: Backend CI/CD
 
 # CI: runs on every Pull Request to develop, qa or main (build + tests).
 # CD: runs when a Pull Request is merged (push) into qa (QA) or main (production).
-#     qa: build the image once, tag it with the commit, push it to Docker Hub, deploy it to QA (ECS Fargate).
+#     qa: build the image once, tag it with the commit, push it to Docker Hub and to GitHub Packages
+#         (ghcr.io, MEN-172), deploy it to QA (ECS Fargate). ECS still pulls from Docker Hub.
 #     main:    promote the SAME image that was validated in QA (no rebuild) and deploy it to production (ECS Fargate).
 #              Production waits for the manual approval configured in the "production" environment.
 #     Every external step is skipped with a notice while its secrets or variables are missing.
@@ -119,10 +120,15 @@ jobs:
 
   # ---------------- CD ----------------
   publish-image:
-    name: Publish image to Docker Hub
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa'
+    name: Publish images (Docker Hub and ghcr.io)
+    # push to qa: Docker Hub (used by the QA deploy) + ghcr.io, tags <sha> and qa.
+    # Manual run (workflow_dispatch) on any branch: ghcr.io only, tag <sha>, nothing is deployed (MEN-174 checks).
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/qa') || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/fix/MEN-79-'))
     needs: ci-ok
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     defaults:
       run:
         working-directory: .
@@ -130,45 +136,97 @@ jobs:
       DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
-      - name: Check the Docker Hub configuration
+      - name: Compute the image names and tags
         id: cfg
         run: |
-          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "DOCKERHUB_USERNAME / DOCKERHUB_TOKEN are not configured yet. Skipping the image publication."
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+          # ghcr.io names must be lowercase (MEN-172).
+          GHCR_PREFIX="ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          IS_QA=false
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/qa" ]; then IS_QA=true; fi
+          DOCKERHUB=false
+          if [ "$IS_QA" = "true" ]; then
+            if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+              DOCKERHUB=true
+            else
+              echo "::notice::DOCKERHUB_USERNAME / DOCKERHUB_TOKEN are not configured yet. Publishing to ghcr.io only."
+            fi
           fi
+          backend_tags="$GHCR_PREFIX/mentor-backend:$GITHUB_SHA"
+          keycloak_tags="$GHCR_PREFIX/mentor-keycloak:$GITHUB_SHA"
+          if [ "$IS_QA" = "true" ]; then
+            backend_tags="$backend_tags,$GHCR_PREFIX/mentor-backend:qa"
+            keycloak_tags="$keycloak_tags,$GHCR_PREFIX/mentor-keycloak:qa"
+          fi
+          if [ "$DOCKERHUB" = "true" ]; then
+            backend_tags="$backend_tags,$DOCKERHUB_USERNAME/mentor-backend:$GITHUB_SHA,$DOCKERHUB_USERNAME/mentor-backend:qa"
+            keycloak_tags="$keycloak_tags,$DOCKERHUB_USERNAME/mentor-keycloak:$GITHUB_SHA,$DOCKERHUB_USERNAME/mentor-keycloak:qa"
+          fi
+          {
+            echo "ghcr_prefix=$GHCR_PREFIX"
+            echo "dockerhub=$DOCKERHUB"
+            echo "backend_tags=$backend_tags"
+            echo "keycloak_tags=$keycloak_tags"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
-        if: steps.cfg.outputs.configured == 'true'
+
+      - name: Log in to GitHub Packages (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to Docker Hub
-        if: steps.cfg.outputs.configured == 'true'
+        if: steps.cfg.outputs.dockerhub == 'true'
         uses: docker/login-action@v3
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push the image (tagged with the commit)
-        if: steps.cfg.outputs.configured == 'true'
+      # One build per image, pushed to every registry, so Docker Hub and ghcr.io serve the same digest.
+      # The source label links the package to this repository (it inherits the repository access).
+      - name: Build and push the backend image (tagged with the commit)
+        id: backend
         uses: docker/build-push-action@v6
         with:
           context: backend
           push: true
-          tags: |
-            ${{ vars.DOCKERHUB_USERNAME }}/mentor-backend:${{ github.sha }}
-            ${{ vars.DOCKERHUB_USERNAME }}/mentor-backend:qa
+          tags: ${{ steps.cfg.outputs.backend_tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=mentor-backend
 
       - name: Build and push the Keycloak image (realm baked in)
-        if: steps.cfg.outputs.configured == 'true'
+        id: keycloak
         uses: docker/build-push-action@v6
         with:
           context: backend/docker/keycloak
           push: true
-          tags: |
-            ${{ vars.DOCKERHUB_USERNAME }}/mentor-keycloak:${{ github.sha }}
-            ${{ vars.DOCKERHUB_USERNAME }}/mentor-keycloak:qa
+          tags: ${{ steps.cfg.outputs.keycloak_tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=mentor-keycloak
+
+      - name: Summary
+        env:
+          GHCR_PREFIX: ${{ steps.cfg.outputs.ghcr_prefix }}
+          BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
+          KEYCLOAK_DIGEST: ${{ steps.keycloak.outputs.digest }}
+          BACKEND_TAGS: ${{ steps.cfg.outputs.backend_tags }}
+          KEYCLOAK_TAGS: ${{ steps.cfg.outputs.keycloak_tags }}
+        run: |
+          {
+            echo "### Published images"
+            echo "| Image | Digest | Tags |"
+            echo "| --- | --- | --- |"
+            echo "| mentor-backend | \`$BACKEND_DIGEST\` | ${BACKEND_TAGS//,/<br>} |"
+            echo "| mentor-keycloak | \`$KEYCLOAK_DIGEST\` | ${KEYCLOAK_TAGS//,/<br>} |"
+            echo ""
+            echo "Pull: \`docker pull $GHCR_PREFIX/mentor-backend:$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-qa:
     name: Deploy to QA
