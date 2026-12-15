@@ -50,6 +50,8 @@ export const ErrorState: Story = {
       createBooking: () => Promise.reject(new Error('No disponible')),
       listMine: () => Promise.reject(new Error('Error de red al cargar reservas')),
       cancelBooking: () => Promise.reject(new Error('Error al cancelar')),
+      confirmBooking: () => Promise.reject(new Error('Error al confirmar')),
+      rejectBooking: () => Promise.reject(new Error('Error al rechazar')),
     } satisfies BookingsPort,
   },
 };

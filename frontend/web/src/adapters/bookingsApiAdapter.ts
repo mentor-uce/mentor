@@ -1,4 +1,8 @@
-import { DuplicateBookingError, SlotTakenError } from '@/ports';
+import {
+  DuplicateBookingError,
+  InvalidBookingTransitionError,
+  SlotTakenError,
+} from '@/ports';
 import type {
   BookingResponse,
   BookingsPort,
@@ -8,6 +12,7 @@ import type {
   CreateBookingPayload,
   ListMyBookingsParams,
   Page,
+  RejectBookingPayload,
 } from '@/ports';
 import { buildApiRequestConfig, httpClient, normalizeApiError } from '@/services/api';
 
@@ -17,6 +22,8 @@ interface BookingApiDto {
   readonly slotId: string;
   readonly studentKeycloakId: string;
   readonly tutorKeycloakId: string;
+  readonly studentName?: string | null;
+  readonly student?: { readonly id?: string; readonly fullName?: string | null } | null;
   readonly tutorName?: string | null;
   readonly tutor?: { readonly id?: string; readonly fullName?: string | null } | null;
   readonly serviceTitle?: string | null;
@@ -46,6 +53,7 @@ const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
 
 function mapBooking(dto: BookingApiDto): BookingResponse {
+  const resolvedStudentName = dto.studentName ?? dto.student?.fullName ?? null;
   const resolvedTutorName = dto.tutorName ?? dto.tutor?.fullName ?? null;
   return {
     id: dto.id,
@@ -53,6 +61,7 @@ function mapBooking(dto: BookingApiDto): BookingResponse {
     slotId: dto.slotId,
     studentKeycloakId: dto.studentKeycloakId,
     tutorKeycloakId: dto.tutorKeycloakId,
+    studentName: resolvedStudentName,
     tutorName: resolvedTutorName,
     serviceTitle: dto.serviceTitle ?? null,
     subject: dto.subject ?? null,
@@ -75,6 +84,8 @@ function mapBooking(dto: BookingApiDto): BookingResponse {
  * - `POST /api/v1/bookings` with `Idempotency-Key`
  * - `GET /api/v1/bookings/mine` (`role`, optional `status`, `page`, `size <= 100`)
  * - `POST /api/v1/bookings/{id}/cancel` (optional `{ reason }`)
+ * - `POST /api/v1/bookings/{id}/confirm`
+ * - `POST /api/v1/bookings/{id}/reject` (optional `{ reason }`)
  */
 export class BookingsApiAdapter implements BookingsPort {
   async createBooking(
@@ -152,6 +163,54 @@ export class BookingsApiAdapter implements BookingsPort {
       { signal },
     );
     return mapBooking(response.data);
+  }
+
+  async confirmBooking(
+    bookingId: string,
+    signal?: AbortSignal,
+  ): Promise<BookingResponse> {
+    try {
+      const response = await httpClient.post<BookingApiDto>(
+        `/bookings/${bookingId}/confirm`,
+        {},
+        { signal },
+      );
+      return mapBooking(response.data);
+    } catch (error) {
+      const normalized = normalizeApiError(error);
+      if (normalized.statusCode === 409) {
+        if (normalized.code === 'INVALID_BOOKING_TRANSITION') {
+          throw new InvalidBookingTransitionError(normalized.message);
+        }
+        throw new SlotTakenError(normalized.message);
+      }
+      throw normalized;
+    }
+  }
+
+  async rejectBooking(
+    bookingId: string,
+    payload?: RejectBookingPayload,
+    signal?: AbortSignal,
+  ): Promise<BookingResponse> {
+    try {
+      const trimmedReason = payload?.reason?.trim();
+      const response = await httpClient.post<BookingApiDto>(
+        `/bookings/${bookingId}/reject`,
+        trimmedReason ? { reason: trimmedReason } : {},
+        { signal },
+      );
+      return mapBooking(response.data);
+    } catch (error) {
+      const normalized = normalizeApiError(error);
+      if (normalized.statusCode === 409) {
+        if (normalized.code === 'INVALID_BOOKING_TRANSITION') {
+          throw new InvalidBookingTransitionError(normalized.message);
+        }
+        throw new SlotTakenError(normalized.message);
+      }
+      throw normalized;
+    }
   }
 }
 

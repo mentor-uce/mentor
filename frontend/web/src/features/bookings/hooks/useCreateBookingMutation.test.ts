@@ -19,6 +19,8 @@ function makePort(createBooking: BookingsPort['createBooking']): BookingsPort {
     createBooking,
     listMine: vi.fn(),
     cancelBooking: vi.fn(),
+    confirmBooking: vi.fn(),
+    rejectBooking: vi.fn(),
   };
 }
 

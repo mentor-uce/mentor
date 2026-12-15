@@ -1,4 +1,8 @@
-import { DuplicateBookingError, SlotTakenError } from '@/ports';
+import {
+  DuplicateBookingError,
+  InvalidBookingTransitionError,
+  SlotTakenError,
+} from '@/ports';
 import type {
   BookingResponse,
   BookingsPort,
@@ -7,6 +11,7 @@ import type {
   CreateBookingPayload,
   ListMyBookingsParams,
   Page,
+  RejectBookingPayload,
 } from '@/ports';
 
 export const INITIAL_MOCK_BOOKINGS: BookingResponse[] = [
@@ -16,6 +21,7 @@ export const INITIAL_MOCK_BOOKINGS: BookingResponse[] = [
     slotId: 'slot-101',
     studentKeycloakId: 'student-kc-1',
     tutorKeycloakId: 'tutor-kc-1',
+    studentName: 'Mateo Villacís',
     tutorName: 'Sarith Mijal',
     serviceTitle: 'Física II · Mecánica',
     subject: 'Física',
@@ -34,6 +40,7 @@ export const INITIAL_MOCK_BOOKINGS: BookingResponse[] = [
     slotId: 'slot-102',
     studentKeycloakId: 'student-kc-1',
     tutorKeycloakId: 'tutor-kc-2',
+    studentName: 'Valeria Paredes',
     tutorName: 'Carlos Mendoza',
     serviceTitle: 'Cálculo I · Derivadas',
     subject: 'Matemática',
@@ -52,6 +59,7 @@ export const INITIAL_MOCK_BOOKINGS: BookingResponse[] = [
     slotId: 'slot-103',
     studentKeycloakId: 'student-kc-1',
     tutorKeycloakId: 'tutor-kc-3',
+    studentName: 'Sebastián Ortiz',
     tutorName: 'Ana Morales',
     serviceTitle: 'Álgebra lineal',
     subject: 'Matemática',
@@ -71,6 +79,7 @@ export const INITIAL_MOCK_BOOKINGS: BookingResponse[] = [
     slotId: 'slot-104',
     studentKeycloakId: 'student-kc-1',
     tutorKeycloakId: 'tutor-kc-4',
+    studentName: 'Camila Zambrano',
     tutorName: 'Diego Paredes',
     serviceTitle: 'Programación · Python',
     subject: 'Programación',
@@ -84,6 +93,86 @@ export const INITIAL_MOCK_BOOKINGS: BookingResponse[] = [
     reasonCode: 'STUDENT_CANCELLED',
     cancellationActor: 'STUDENT',
     createdAt: '2026-12-09T11:00:00Z',
+  },
+];
+
+export const INITIAL_MOCK_TUTOR_BOOKINGS: BookingResponse[] = [
+  {
+    id: 'tutor-booking-201',
+    serviceId: 'svc-1',
+    slotId: 'slot-201',
+    studentKeycloakId: 'student-kc-201',
+    tutorKeycloakId: 'tutor-kc-1',
+    studentName: 'Mateo Villacís',
+    tutorName: 'Kevin Tenorio',
+    serviceTitle: 'Programación Web · React & TypeScript',
+    subject: 'Ingeniería de Software',
+    startsAt: '2026-12-16T15:00:00Z',
+    endsAt: '2026-12-16T16:00:00Z',
+    note: 'Necesito ayuda con hooks personalizados y manejo de estado.',
+    agreedPriceCents: 0,
+    paymentRequired: false,
+    status: 'PENDING',
+    allowedActions: ['CONFIRM', 'REJECT'],
+    createdAt: '2026-12-14T09:15:00Z',
+  },
+  {
+    id: 'tutor-booking-202',
+    serviceId: 'svc-1',
+    slotId: 'slot-202',
+    studentKeycloakId: 'student-kc-202',
+    tutorKeycloakId: 'tutor-kc-1',
+    studentName: 'Valeria Paredes',
+    tutorName: 'Kevin Tenorio',
+    serviceTitle: 'Programación Web · React & TypeScript',
+    subject: 'Ingeniería de Software',
+    startsAt: '2026-12-17T10:00:00Z',
+    endsAt: '2026-12-17T11:00:00Z',
+    note: null,
+    agreedPriceCents: 0,
+    paymentRequired: false,
+    status: 'PENDING',
+    allowedActions: ['CONFIRM', 'REJECT'],
+    createdAt: '2026-12-14T11:00:00Z',
+  },
+  {
+    id: 'tutor-booking-203',
+    serviceId: 'svc-2',
+    slotId: 'slot-203',
+    studentKeycloakId: 'student-kc-203',
+    tutorKeycloakId: 'tutor-kc-1',
+    studentName: 'Sebastián Ortiz',
+    tutorName: 'Kevin Tenorio',
+    serviceTitle: 'Bases de Datos · PostgreSQL',
+    subject: 'Bases de Datos',
+    startsAt: '2026-12-18T14:00:00Z',
+    endsAt: '2026-12-18T15:00:00Z',
+    note: 'Revisión de índices y consultas JOIN.',
+    agreedPriceCents: 0,
+    paymentRequired: false,
+    status: 'CONFIRMED',
+    allowedActions: ['CANCEL'],
+    createdAt: '2026-12-13T16:20:00Z',
+  },
+  {
+    id: 'tutor-booking-204',
+    serviceId: 'svc-2',
+    slotId: 'slot-204',
+    studentKeycloakId: 'student-kc-204',
+    tutorKeycloakId: 'tutor-kc-1',
+    studentName: 'Camila Zambrano',
+    tutorName: 'Kevin Tenorio',
+    serviceTitle: 'Bases de Datos · PostgreSQL',
+    subject: 'Bases de Datos',
+    startsAt: '2026-12-12T16:00:00Z',
+    endsAt: '2026-12-12T17:00:00Z',
+    note: 'Modelado entidad-relación',
+    agreedPriceCents: 0,
+    paymentRequired: false,
+    status: 'REJECTED',
+    allowedActions: [],
+    reasonCode: 'TUTOR_REJECTED',
+    createdAt: '2026-12-11T08:45:00Z',
   },
 ];
 
@@ -125,6 +214,7 @@ export class BookingsMockAdapter implements BookingsPort {
       slotId: payload.slotId,
       studentKeycloakId: 'mock-student-keycloak-id',
       tutorKeycloakId: 'mock-tutor-keycloak-id',
+      studentName: 'Estudiante UCE',
       tutorName: 'Sarith Mijal',
       serviceTitle: 'Tutoría académica',
       startsAt: now.toISOString(),
@@ -181,6 +271,82 @@ export class BookingsMockAdapter implements BookingsPort {
       allowedActions: [],
       cancellationActor: 'STUDENT',
       reasonCode: payload?.reason?.trim() ? 'STUDENT_CANCELLED' : 'STUDENT_CANCELLED',
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.bookings = [
+      ...this.bookings.slice(0, index),
+      updated,
+      ...this.bookings.slice(index + 1),
+    ];
+
+    return updated;
+  }
+
+  async confirmBooking(bookingId: string): Promise<BookingResponse> {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    const index = this.bookings.findIndex((item) => item.id === bookingId);
+    if (index === -1) {
+      throw new Error('La solicitud de reserva no existe.');
+    }
+
+    const target = this.bookings[index];
+    if (this.takenSlots.has(target.slotId)) {
+      throw new SlotTakenError();
+    }
+    if (target.status !== 'PENDING') {
+      throw new InvalidBookingTransitionError();
+    }
+
+    this.takenSlots.add(target.slotId);
+    const nowIso = new Date().toISOString();
+
+    const updated: BookingResponse = {
+      ...target,
+      status: 'CONFIRMED',
+      allowedActions: ['CANCEL'],
+      updatedAt: nowIso,
+    };
+
+    this.bookings = this.bookings.map((item, idx) => {
+      if (idx === index) return updated;
+      if (item.slotId === target.slotId && item.status === 'PENDING') {
+        return {
+          ...item,
+          status: 'REJECTED',
+          allowedActions: [],
+          reasonCode: 'SLOT_ASSIGNED_TO_ANOTHER_BOOKING',
+          updatedAt: nowIso,
+        };
+      }
+      return item;
+    });
+
+    return updated;
+  }
+
+  async rejectBooking(
+    bookingId: string,
+    payload?: RejectBookingPayload,
+  ): Promise<BookingResponse> {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    const index = this.bookings.findIndex((item) => item.id === bookingId);
+    if (index === -1) {
+      throw new Error('La solicitud de reserva no existe.');
+    }
+
+    const target = this.bookings[index];
+    if (target.status !== 'PENDING') {
+      throw new InvalidBookingTransitionError();
+    }
+
+    const updated: BookingResponse = {
+      ...target,
+      status: 'REJECTED',
+      allowedActions: [],
+      reasonCode: payload?.reason?.trim() ? 'TUTOR_REJECTED' : 'TUTOR_REJECTED',
       updatedAt: new Date().toISOString(),
     };
 
