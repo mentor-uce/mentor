@@ -179,6 +179,21 @@ With Docker running, run `./mvnw verify` (or `.\mvnw.cmd verify` on Windows) for
 smoke tests: health, restricted management exposure, hello contract, OpenAPI,
 Swagger UI, allowed/blocked origins and CORS preflight.
 
+### OpenAPI contract check (MEN-179)
+
+`OpenApiContractTests` exports `/v3/api-docs` from the running application and compares it with the committed
+snapshot `src/test/resources/openapi/openapi-contract.json`. CI fails when they differ, so an endpoint, field or
+status code cannot change without the contract changing in the same pull request. The `servers` block is ignored
+because it depends on where the test runs.
+
+When a change to the API is intentional, regenerate the snapshot (Docker must be running) and commit it:
+
+```bash
+./mvnw test -Dtest=OpenApiContractTests -Dopenapi.update=true
+```
+
+If the check fails in CI, the exported document is available as the `openapi-actual` artifact of the workflow run.
+
 ## PostgreSQL connection (MEN-16)
 
 Spring Data JPA uses the PostgreSQL JDBC driver and HikariCP; dependency
