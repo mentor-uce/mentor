@@ -78,7 +78,7 @@ function renderTutorBookingsPage(
 }
 
 describe('TutorBookingsPage (MEN-198)', () => {
-  it('fetches bookings with role=TUTOR and renders student names, notes, and buttons driven by allowedActions', async () => {
+  it('fetches bookings with role=TUTOR and renders student names, notes, and confirm/reject buttons for upcoming PENDING requests', async () => {
     const mockAdapter = new BookingsMockAdapter({
       initialBookings: INITIAL_MOCK_TUTOR_BOOKINGS,
     });
@@ -101,7 +101,7 @@ describe('TutorBookingsPage (MEN-198)', () => {
       expect.anything(),
     );
 
-    // Confirm and Reject are only shown when allowedActions contains CONFIRM / REJECT
+   // Confirm and Reject are shown for upcoming PENDING requests even when allowedActions only has CANCEL
     expect(
       screen.getByRole('button', { name: 'Confirmar solicitud de Mateo Villacís' }),
     ).toBeInTheDocument();

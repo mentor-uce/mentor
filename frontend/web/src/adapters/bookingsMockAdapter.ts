@@ -113,7 +113,7 @@ export const INITIAL_MOCK_TUTOR_BOOKINGS: BookingResponse[] = [
     agreedPriceCents: 0,
     paymentRequired: false,
     status: 'PENDING',
-    allowedActions: ['CONFIRM', 'REJECT'],
+    allowedActions: ['CANCEL'],
     createdAt: '2026-12-14T09:15:00Z',
   },
   {
@@ -132,7 +132,7 @@ export const INITIAL_MOCK_TUTOR_BOOKINGS: BookingResponse[] = [
     agreedPriceCents: 0,
     paymentRequired: false,
     status: 'PENDING',
-    allowedActions: ['CONFIRM', 'REJECT'],
+    allowedActions: ['CANCEL'],
     createdAt: '2026-12-14T11:00:00Z',
   },
   {

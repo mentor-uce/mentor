@@ -97,7 +97,7 @@ function buildFriendlyActionError(error: unknown, fallback: string): {
 
 /**
  * Tutor view of incoming booking requests (MEN-198, Contract 04.05 section 2.3.1):
- * paginated list via `GET /bookings/mine?role=TUTOR`, driven by `allowedActions`.
+ * paginated list via `GET /bookings/mine?role=TUTOR`, showing Confirm/Reject for upcoming PENDING requests.
  */
 export const TutorBookingsPage: React.FC<TutorBookingsPageProps> = ({
   port,
@@ -356,8 +356,10 @@ export const TutorBookingsPage: React.FC<TutorBookingsPageProps> = ({
               const dayLabel = formatSlotDay(booking.startsAt, now);
               const timeRange = formatSlotRange(booking.startsAt, booking.endsAt);
 
-              const canConfirm = booking.allowedActions.includes('CONFIRM');
-              const canReject = booking.allowedActions.includes('REJECT');
+              const referenceTime = (now ?? new Date()).getTime();
+              const isUpcoming = new Date(booking.startsAt).getTime() > referenceTime;
+              const canConfirm = booking.status === 'PENDING' && isUpcoming;
+              const canReject = canConfirm;
               const isConfirmingThis = confirmingBookingId === booking.id;
 
               return (
