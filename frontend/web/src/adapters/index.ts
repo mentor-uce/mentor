@@ -40,3 +40,5 @@ export {
   buildMockSlots,
   tutorScheduleMockAdapter,
 } from './tutorScheduleMockAdapter';
+export { BookingsApiAdapter, bookingsApiAdapter } from './bookingsApiAdapter';
+export { BookingsMockAdapter, bookingsMockAdapter } from './bookingsMockAdapter';

@@ -214,7 +214,7 @@ public class GetServicesUseCase {
 
     private String resolveTutorFullName(String tutorKeycloakId) {
         try {
-            return jdbcClient.sql("SELECT full_name FROM registered_user_profiles WHERE keycloak_id = :id")
+            return jdbcClient.sql("SELECT full_name FROM mentor_users WHERE keycloak_id = :id")
                     .param("id", tutorKeycloakId)
                     .query(String.class)
                     .optional()

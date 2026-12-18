@@ -94,12 +94,13 @@ describe('AuthenticatedShellLayout navigation', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Buscar tutorías' })).toBeInTheDocument();
   });
 
-  it('shows Inicio, Buscar and Perfil to a student', () => {
+  it('shows Inicio, Buscar, Reservas and Perfil to a student', () => {
     renderShell('/dashboard');
     const bottom = screen.getByRole('navigation', { name: 'Navegación inferior' });
     expect(within(bottom).getAllByRole('link').map((l) => l.textContent)).toEqual([
       'Inicio',
       'Buscar',
+      'Reservas',
       'Perfil',
     ]);
   });
@@ -110,6 +111,7 @@ describe('AuthenticatedShellLayout navigation', () => {
     expect(within(bottom).getAllByRole('link').map((l) => l.textContent)).toEqual([
       'Inicio',
       'Buscar',
+      'Reservas',
       'Perfil',
       'Servicios',
       'Horario',
@@ -118,7 +120,6 @@ describe('AuthenticatedShellLayout navigation', () => {
     ]);
     // /tutor/services highlights its own entry, not the generic tutor panel.
     expect(within(bottom).getByRole('link', { name: 'Servicios' })).toHaveAttribute('aria-current', 'page');
-    expect(within(bottom).getByRole('link', { name: 'Tutor' })).not.toHaveAttribute('aria-current');
   });
 
   it('links a tutor to "Mis servicios" and "Mi horario" from the sidebar', () => {

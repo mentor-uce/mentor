@@ -22,6 +22,7 @@ import { ServiceFormPage } from '@/pages/tutor/ServiceFormPage';
 import { TutorSchedulePage } from '@/pages/tutor/TutorSchedulePage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { Badge, Button, CardContainer } from '@/shared/ui';
+import { MyBookingsPage } from '@/pages/bookings/MyBookingsPage';
 
 /**
  * Clean 404 Not Found view rendered inside `PublicAuthLayout` for unmatched routes.
@@ -169,6 +170,9 @@ export const AppRouter: React.FC = () => {
             <Route element={<RequireRole allowedRoles={['STUDENT']} />}>
               <Route path="/search" element={<ServiceSearchPage />} />
               <Route path="/search/:serviceId" element={<ServiceDetailPage />} />
+              <Route path="/search" element={<ServiceSearchPage />} />
+              <Route path="/search/:serviceId" element={<ServiceDetailPage />} />
+              <Route path="/bookings" element={<MyBookingsPage />} />
             </Route>
           </Route>
 

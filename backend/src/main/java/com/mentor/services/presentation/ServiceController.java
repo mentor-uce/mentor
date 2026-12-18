@@ -28,11 +28,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -143,6 +143,7 @@ public class ServiceController {
     ) {
         ServiceResponse created = createServiceUseCase.execute(
                 jwt.getSubject(),
+                extractTutorDisplayName(jwt),
                 extractRoles(authentication),
                 request.title(),
                 request.subject(),
@@ -196,6 +197,7 @@ public class ServiceController {
         return updateServiceUseCase.execute(
                 id,
                 jwt.getSubject(),
+                extractTutorDisplayName(jwt),
                 request.title(),
                 request.subject(),
                 request.description(),
@@ -299,6 +301,18 @@ public class ServiceController {
                 .distinct()
                 .sorted()
                 .toList();
+    }
+
+    private static String extractTutorDisplayName(Jwt jwt) {
+        if (jwt == null) {
+            return null;
+        }
+        String name = jwt.getClaimAsString("name");
+        if (name != null && !name.isBlank()) {
+            return name.trim();
+        }
+        String preferred = jwt.getClaimAsString("preferred_username");
+        return (preferred != null && !preferred.isBlank()) ? preferred.trim() : null;
     }
 
     @Schema(description = "Payload to create a tutoring service")

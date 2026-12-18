@@ -8,10 +8,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.BadSqlGrammarException;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.jdbc.BadSqlGrammarException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.web.ErrorResponseException;
 
@@ -38,6 +38,32 @@ public class UpdateServiceUseCase {
     public ServiceResponse execute(
             UUID serviceId,
             String actorKeycloakId,
+            String title,
+            String subject,
+            String description,
+            ServiceModality modality,
+            String meetingPoint,
+            int hourlyPriceCents,
+            int durationMinutes
+    ) {
+        return execute(
+                serviceId,
+                actorKeycloakId,
+                null,
+                title,
+                subject,
+                description,
+                modality,
+                meetingPoint,
+                hourlyPriceCents,
+                durationMinutes
+        );
+    }
+
+    public ServiceResponse execute(
+            UUID serviceId,
+            String actorKeycloakId,
+            String fallbackTutorName,
             String title,
             String subject,
             String description,
@@ -113,7 +139,7 @@ public class UpdateServiceUseCase {
                     now
             );
             TutorService saved = repository.save(service);
-            String tutorFullName = resolveTutorFullName(saved.tutorKeycloakId());
+            String tutorFullName = resolveTutorFullName(saved.tutorKeycloakId(), fallbackTutorName);
             int freeSlotCount = countFreeSlots(saved.id(), now);
             Instant nextSlot = findNextAvailableSlotAt(saved.id(), now).orElse(null);
             return ServiceResponse.from(saved, tutorFullName, nextSlot, freeSlotCount);
@@ -138,16 +164,19 @@ public class UpdateServiceUseCase {
         }
     }
 
-    private String resolveTutorFullName(String tutorKeycloakId) {
+    private String resolveTutorFullName(String tutorKeycloakId, String fallbackTutorName) {
+        String safeFallback = (fallbackTutorName != null && !fallbackTutorName.isBlank())
+                ? fallbackTutorName.trim()
+                : tutorKeycloakId;
         try {
-            return jdbcClient.sql("SELECT full_name FROM registered_user_profiles WHERE keycloak_id = :id")
+            return jdbcClient.sql("SELECT full_name FROM mentor_users WHERE keycloak_id = :id")
                     .param("id", tutorKeycloakId)
                     .query(String.class)
                     .optional()
                     .filter(name -> !name.isBlank())
-                    .orElse(tutorKeycloakId);
+                    .orElse(safeFallback);
         } catch (BadSqlGrammarException ignored) {
-            return tutorKeycloakId;
+            return safeFallback;
         }
     }
 
