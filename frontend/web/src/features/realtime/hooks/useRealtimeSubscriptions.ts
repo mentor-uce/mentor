@@ -12,6 +12,7 @@ import type {
   ReservationEventPayload,
 } from '@/services/realtime';
 import { useAppStore } from '@/store';
+import { queryKeys } from '@/app/queryKeys';
 
 /**
  * Subscribes to `RealtimePort` connection state changes and automatically
@@ -123,7 +124,7 @@ export function useRealtimeBusinessSync(
         title: sanitizeSensitiveText(payload.title),
         message: sanitizeSensitiveText(payload.message),
       });
-      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.realtime.notifications });
     },
     port,
     enabled,
@@ -131,7 +132,8 @@ export function useRealtimeBusinessSync(
 
   useReservationUpdatesSubscription(
     () => {
-      void queryClient.invalidateQueries({ queryKey: ['reservations'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.realtime.reservations });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bookings.all });
     },
     port,
     enabled,
@@ -139,7 +141,7 @@ export function useRealtimeBusinessSync(
 
   usePaymentNotificationsSubscription(
     () => {
-      void queryClient.invalidateQueries({ queryKey: ['payments'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.realtime.payments });
     },
     port,
     enabled,

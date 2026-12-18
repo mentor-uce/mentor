@@ -1,14 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { gatewayApiAdapter } from '@/adapters';
+import { queryKeys } from '@/app/queryKeys';
 import type { GatewayHelloStatus, GatewayPort } from '@/ports';
 import { ApiGatewayError, isRetryableGatewayError } from '@/services/api';
 
 /** Centralized TanStack Query cache keys for API Gateway connectivity checks. */
-export const gatewayQueryKeys = {
-  all: ['gateway'] as const,
-  hello: () => [...gatewayQueryKeys.all, 'hello'] as const,
-};
-
+export const gatewayQueryKeys = queryKeys.gateway;
 /**
  * Verifies API Gateway connectivity against `GET /api/v1/hello` (`HelloController#hello`)
  * through `GatewayPort` with automatic `AbortSignal` cancellation.
