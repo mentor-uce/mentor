@@ -393,9 +393,28 @@ serve the latest QA build:
 | --- | --- |
 | Windows installer | `<MENTOR_LANDING_URL>/downloads/mentor-windows-setup.exe` |
 | Android APK | `<MENTOR_LANDING_URL>/downloads/mentor-android.apk` |
-| Build info | `<MENTOR_LANDING_URL>/downloads/latest.json` (version, commit, date) |
+| Release manifest | `<MENTOR_LANDING_URL>/downloads/latest.json` (version, commit, date, size and SHA-256 per installer) |
 
 It uses the same AWS settings as the web deploy (`AWS_REGION`, `AWS_ROLE_ARN`,
 `S3_BUCKET_LANDING`, `CLOUDFRONT_DISTRIBUTION_LANDING`). The landing deploy
 excludes `downloads/` from `aws s3 sync --delete`, so publishing the landing
 page never removes the installers.
+
+#### Verify a downloaded installer (MEN-180)
+
+`latest.json` lists the SHA-256 of each installer. The publish job downloads the
+public files again and fails if a hash does not match. To check a file by hand:
+
+```powershell
+# Windows (PowerShell)
+(Invoke-RestMethod "<MENTOR_LANDING_URL>/downloads/latest.json").windows.sha256
+(Get-FileHash .\mentor-windows-setup.exe -Algorithm SHA256).Hash.ToLower()
+```
+
+```bash
+# Linux / macOS / Git Bash
+curl -fsS <MENTOR_LANDING_URL>/downloads/latest.json | jq -r .android.sha256
+sha256sum mentor-android.apk
+```
+
+Both values must be identical.
