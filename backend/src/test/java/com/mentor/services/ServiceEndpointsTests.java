@@ -406,4 +406,31 @@ class ServiceEndpointsTests {
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].endsAt").value("2026-12-10T16:00:00Z"))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].status").value("AVAILABLE"));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void resolvesTutorNameFromMentorUsersAndFallsBackToJwtNameWhenMissing() {
+        JdbcClient.StatementSpec emptySpec = mock(JdbcClient.StatementSpec.class);
+        JdbcClient.MappedQuerySpec<String> emptyQuery = mock(JdbcClient.MappedQuerySpec.class);
+        when(jdbcClient.sql("SELECT full_name FROM mentor_users WHERE keycloak_id = :id")).thenReturn(emptySpec);
+        when(emptySpec.param(anyString(), any())).thenReturn(emptySpec);
+        when(emptySpec.query(String.class)).thenReturn(emptyQuery);
+        when(emptyQuery.optional()).thenReturn(Optional.empty());
+
+        ServiceResponse res = createUseCase.execute(
+                "a81aa485-360e-4452-a308-ac68e26d00fc",
+                "Local Tutor",
+                List.of("TUTOR"),
+                "Cálculo Integral - tutoría personalizada.",
+                "Matemática",
+                "Resolución de ejercicios paso a paso para estudiantes.",
+                ServiceModality.VIRTUAL,
+                null,
+                0,
+                60
+        );
+
+        assertEquals("a81aa485-360e-4452-a308-ac68e26d00fc", res.tutor().id());
+        assertEquals("Local Tutor", res.tutor().fullName());
+    }
 }

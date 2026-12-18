@@ -1,15 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { catalogApiAdapter } from '@/adapters';
+import { queryKeys } from '@/app/queryKeys';
 import type { CatalogCategory, CatalogPort, CatalogSubject } from '@/ports';
 import { ApiGatewayError, isRetryableGatewayError } from '@/services/api';
 
 /** Centralized TanStack Query cache keys for the Catalog bounded context. */
-export const catalogQueryKeys = {
-  all: ['catalog'] as const,
-  subjects: () => [...catalogQueryKeys.all, 'subjects'] as const,
-  categories: () => [...catalogQueryKeys.all, 'categories'] as const,
-};
-
+export const catalogQueryKeys = queryKeys.catalog;
 export interface CatalogErrorFeedback {
   readonly kind:
     | 'empty'

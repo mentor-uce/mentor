@@ -240,7 +240,7 @@ public class PostgresServiceRepository implements ServiceRepository {
     public String findTutorFullName(String tutorKeycloakId) {
         return jdbcClient.sql("""
                 SELECT full_name
-                FROM registered_user_profiles
+                FROM mentor_users
                 WHERE keycloak_id = :tutorKeycloakId
                 """)
                 .param("tutorKeycloakId", tutorKeycloakId)

@@ -1,13 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { serviceDetailApiAdapter } from '@/adapters';
+import { queryKeys } from '@/app/queryKeys';
 import { ServiceNotFoundError } from '@/ports';
 import type { Page, ScheduleResponse, ServiceDetailPort, ServiceResponse } from '@/ports';
 
-export const serviceDetailKeys = {
-  all: ['services', 'detail'] as const,
-  detail: (serviceId: string) => [...serviceDetailKeys.all, serviceId] as const,
-  schedules: (serviceId: string) => [...serviceDetailKeys.detail(serviceId), 'schedules'] as const,
-};
+export const serviceDetailKeys = queryKeys.services;
 
 /** Loads one service; a missing service is not retried because it will not appear by itself. */
 export function useServiceDetailQuery(
@@ -15,7 +12,7 @@ export function useServiceDetailQuery(
   port: ServiceDetailPort = serviceDetailApiAdapter,
 ) {
   return useQuery<ServiceResponse, Error>({
-    queryKey: serviceDetailKeys.detail(serviceId),
+    queryKey: queryKeys.services.detail(serviceId),
     queryFn: ({ signal }) => port.getById(serviceId, signal),
     retry: (count, error) => !(error instanceof ServiceNotFoundError) && count < 1,
   });
@@ -27,7 +24,7 @@ export function useServiceSchedulesQuery(
   port: ServiceDetailPort = serviceDetailApiAdapter,
 ) {
   return useQuery<Page<ScheduleResponse>, Error>({
-    queryKey: serviceDetailKeys.schedules(serviceId),
+    queryKey: queryKeys.services.schedules(serviceId),
     queryFn: ({ signal }) => port.listSchedules(serviceId, signal),
   });
 }
