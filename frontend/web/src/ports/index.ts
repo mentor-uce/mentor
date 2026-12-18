@@ -39,3 +39,11 @@ export type {
   TutorSlot,
   TutorSlotStatus,
 } from './tutorSchedulePort';
+export { DuplicateBookingError, SlotTakenError } from './bookingsPort';
+export type {
+  BookingResponse,
+  BookingsPort,
+  BookingStatus,
+  CreateBookingOptions,
+  CreateBookingPayload,
+} from './bookingsPort';
