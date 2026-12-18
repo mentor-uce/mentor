@@ -1,0 +1,106 @@
+---
+/**
+ * DownloadSection Organism (MEN-122)
+ *
+ * "Download for Windows" and "Download for Android" buttons pointing to the fixed
+ * links published by the Native builds workflow (MEN-121), which always serve the
+ * latest QA build. The version line is filled from `latest.json` when it is available
+ * and stays hidden otherwise, so the section never shows broken data.
+ */
+import Button from '../atoms/Button.astro';
+import Container from '../atoms/Container.astro';
+import Icon from '../atoms/Icon.astro';
+import {
+  getAndroidDownloadUrl,
+  getBuildInfoUrl,
+  getWindowsDownloadUrl,
+} from '../../config/downloads';
+
+const windowsUrl = getWindowsDownloadUrl();
+const androidUrl = getAndroidDownloadUrl();
+const buildInfoUrl = getBuildInfoUrl();
+---
+
+<section id="download" class="py-16 md:py-20 bg-mentor-ice/40 border-t border-slate-100">
+  <Container>
+    <div class="max-w-3xl mx-auto text-center mb-10">
+      <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-white text-mentor-indigo border border-mentor-sky/30 shadow-sm mb-4">
+        Apps nativas
+      </span>
+      <h2 class="text-3xl sm:text-4xl font-extrabold font-heading text-mentor-night tracking-tight mb-4">
+        Lleva Mentor en tu computadora y tu celular
+      </h2>
+      <p class="text-base sm:text-lg text-slate-700 leading-relaxed">
+        Descarga la última versión de la app con tu misma cuenta @uce.edu.ec.
+      </p>
+      <p id="download-build-info" class="hidden text-xs text-slate-500 mt-3" aria-live="polite"></p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+      <!-- Windows -->
+      <div class="flex flex-col items-center text-center bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+        <div class="w-12 h-12 rounded-xl bg-mentor-night text-white flex items-center justify-center mb-4">
+          <Icon name="monitor" class="w-6 h-6" size={24} />
+        </div>
+        <h3 class="font-heading font-bold text-lg text-mentor-night mb-1">Windows</h3>
+        <p class="text-sm text-slate-600 mb-6">Instalador .exe para Windows 10 y 11 (64 bits).</p>
+        <Button
+          href={windowsUrl}
+          variant="primary"
+          size="lg"
+          class="w-full sm:w-auto shadow-md"
+          ariaLabel="Descargar Mentor para Windows"
+        >
+          <Icon name="download" class="w-5 h-5" />
+          <span>Descargar para Windows</span>
+        </Button>
+        <p class="text-xs text-slate-500 mt-4">
+          Si Windows muestra un aviso de SmartScreen, elige "Más información" y luego "Ejecutar de todas formas".
+        </p>
+      </div>
+
+      <!-- Android -->
+      <div class="flex flex-col items-center text-center bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+        <div class="w-12 h-12 rounded-xl bg-mentor-night text-white flex items-center justify-center mb-4">
+          <Icon name="smartphone" class="w-6 h-6" size={24} />
+        </div>
+        <h3 class="font-heading font-bold text-lg text-mentor-night mb-1">Android</h3>
+        <p class="text-sm text-slate-600 mb-6">APK para celulares Android (arm64).</p>
+        <Button
+          href={androidUrl}
+          variant="primary"
+          size="lg"
+          class="w-full sm:w-auto shadow-md"
+          ariaLabel="Descargar Mentor para Android"
+        >
+          <Icon name="download" class="w-5 h-5" />
+          <span>Descargar para Android</span>
+        </Button>
+        <p class="text-xs text-slate-500 mt-4">
+          Al abrir el APK, permite la instalación de apps de origen desconocido si tu celular lo pide.
+        </p>
+      </div>
+    </div>
+  </Container>
+</section>
+
+<script define:vars={{ buildInfoUrl }}>
+  // Shows "Versión X · actualizada el <date>" from the manifest published with the installers.
+  fetch(buildInfoUrl, { cache: 'no-cache' })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((info) => {
+      if (!info || !info.version || !info.builtAt) return;
+      const element = document.getElementById('download-build-info');
+      if (!element) return;
+      const date = new Date(info.builtAt).toLocaleDateString('es-EC', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+      element.textContent = `Versión ${info.version} · actualizada el ${date}`;
+      element.classList.remove('hidden');
+    })
+    .catch(() => {
+      // No manifest yet (local dev or first deploy): keep the line hidden.
+    });
+</script>

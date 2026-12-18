@@ -1,0 +1,100 @@
+name: Full-stack integration
+
+# Starts the real stack (PostgreSQL, MongoDB, Redis, Keycloak, backend and web app) with
+# docker-compose.ci.yml and checks that the pieces talk to each other.
+# Runs on every Pull Request to develop, qa or main, so it can be used as a required check.
+# After the smoke test, the Playwright end-to-end tests in e2e/ check REST + CORS, the Keycloak
+# PKCE login with /api/v1/auth/me, and the Socket.IO ping/pong (MEN-74).
+
+on:
+  pull_request:
+    branches: [develop, qa, main]
+  workflow_dispatch:
+
+concurrency:
+  group: fullstack-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  COMPOSE: docker compose -f docker-compose.ci.yml --env-file scripts/ci/ci.env
+
+jobs:
+  fullstack-integration:
+    name: Full-stack integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate docker-compose.ci.yml
+        run: $COMPOSE config --quiet
+
+      - name: Build and start the stack
+        run: $COMPOSE up -d --build
+
+      - name: Wait for every service
+        run: bash scripts/ci/wait-for-stack.sh 300
+
+      - name: Check the Keycloak realm and test users
+        run: |
+          set -a; source scripts/ci/ci.env; set +a
+          bash scripts/ci/check-keycloak-seed.sh
+
+      - name: Smoke test frontend and backend
+        run: |
+          set -euo pipefail
+          status=$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://localhost:5173' http://localhost:8080/api/v1/hello)
+          [ "$status" = "200" ] || { echo "GET /api/v1/hello returned $status"; exit 1; }
+          origin=$(curl -s -D - -o /dev/null -H 'Origin: http://localhost:5173' http://localhost:8080/api/v1/hello | tr -d '\r' | awk 'tolower($1)=="access-control-allow-origin:" {print $2}')
+          [ "$origin" = "http://localhost:5173" ] || { echo "Unexpected CORS origin: '$origin'"; exit 1; }
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/auth/me)
+          [ "$status" = "401" ] || { echo "GET /api/v1/auth/me without token returned $status, expected 401"; exit 1; }
+          curl -fsS http://localhost:5173/config.js | grep -q keycloakUrl
+          echo "Smoke test passed."
+
+      - name: Set up Node.js for the E2E tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install E2E dependencies and Chromium
+        working-directory: e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        working-directory: e2e
+        run: |
+          set -a; source ../scripts/ci/ci.env; set +a
+          npx playwright test
+
+      - name: Collect container logs and status
+        if: failure()
+        run: |
+          mkdir -p ci-diagnostics
+          $COMPOSE ps -a > ci-diagnostics/compose-ps.txt 2>&1 || true
+          $COMPOSE logs --no-color --timestamps > ci-diagnostics/compose-logs.txt 2>&1 || true
+          for service in postgres mongo redis keycloak backend frontend; do
+            $COMPOSE logs --no-color --timestamps "$service" > "ci-diagnostics/$service.log" 2>&1 || true
+          done
+          docker ps -a > ci-diagnostics/docker-ps.txt 2>&1 || true
+
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fullstack-diagnostics
+          path: |
+            ci-diagnostics/
+            e2e/playwright-report/
+            e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Stop the stack and delete its volumes
+        if: always()
+        run: $COMPOSE down -v --remove-orphans

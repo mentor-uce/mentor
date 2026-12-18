@@ -1,16 +1,20 @@
 name: Backend CI/CD
 
-# CI: runs on every Pull Request to develop or main (build + tests).
-# CD: runs when a Pull Request is merged (push) into develop (QA) or main (production).
-#     Production waits for the manual approval configured in the "production" environment.
+# CI: runs on every Pull Request to develop, qa or main (build + tests).
+# CD: runs when a Pull Request is merged (push) into qa (QA) or main (production).
+#     qa: build the image once, tag it with the commit, push it to Docker Hub and to GitHub Packages
+#         (ghcr.io, MEN-172), deploy it to QA (ECS Fargate). ECS still pulls from Docker Hub.
+#     main:    promote the SAME image that was validated in QA (no rebuild) and deploy it to production (ECS Fargate).
+#              Production waits for the manual approval configured in the "production" environment.
+#     Every external step is skipped with a notice while its secrets or variables are missing.
 
 on:
   pull_request:
-    branches: [develop, main]
-    paths: ['backend/**', '.github/workflows/backend-ci-cd.yml']
+    branches: [develop, qa, main]
+    paths: ['backend/**', 'docker-compose.yml', 'scripts/**', '.github/workflows/backend-ci-cd.yml']
   push:
-    branches: [develop, main]
-    paths: ['backend/**', '.github/workflows/backend-ci-cd.yml']
+    branches: [develop, qa, main]
+    paths: ['backend/**', 'docker-compose.yml', 'scripts/**', '.github/workflows/backend-ci-cd.yml']
   workflow_dispatch:
 
 concurrency:
@@ -20,15 +24,40 @@ concurrency:
 permissions:
   contents: read
 
-# Monorepo: the backend lives in backend
+# Monorepo: the backend lives in backend. Jobs that do not check out the code (CI passed, deploys) override this.
 defaults:
   run:
     working-directory: backend
 
 jobs:
+  inspect-auth-qa:
+    name: Inspect QA authentication configuration
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/MEN-79-')
+    runs-on: ubuntu-latest
+    environment: qa
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE_BACKEND }}
+      KEYCLOAK_URL: ${{ vars.MENTOR_KEYCLOAK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Inspect configuration names without credentials
+        run: python3 scripts/inspect-qa-auth.py
+
   # ---------------- CI ----------------
   backend:
     name: Backend (Spring Boot)
+    if: github.event_name != 'workflow_dispatch' || !startsWith(github.ref, 'refs/heads/fix/MEN-79-')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,9 +80,30 @@ jobs:
         if: steps.exists.outputs.found == 'true'
         run: mvn -B verify
 
+      # MEN-179: when the exported OpenAPI differs from the committed contract, keep what the app exported.
+      - name: Upload the exported OpenAPI when the contract check fails
+        if: failure() && steps.exists.outputs.found == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-actual
+          path: backend/target/openapi-actual.json
+          if-no-files-found: ignore
+
+      - name: Verify local Keycloak realm and PKCE
+        if: steps.exists.outputs.found == 'true'
+        run: python3 scripts/verify_keycloak.py --backend-jar target/mentor-backend-0.0.1-SNAPSHOT.jar --expect-me
+
       - name: Build the Docker image
         if: steps.exists.outputs.found == 'true'
         run: docker build -t mentor-backend:ci .
+
+      - name: Install Socket.IO runtime smoke client
+        if: steps.exists.outputs.found == 'true'
+        run: npm ci --prefix scripts/socketio-check --ignore-scripts --no-audit --no-fund
+
+      - name: Verify Compose runtime health, auth and Socket.IO
+        if: steps.exists.outputs.found == 'true'
+        run: python3 scripts/verify_compose.py --image mentor-backend:ci
 
   docker-compose:
     name: Docker Compose config
@@ -64,47 +114,284 @@ jobs:
       - name: Validate docker-compose.yml
         run: |
           cp .env.example .env
-          sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci/; s/^MONGO_PASSWORD=$/MONGO_PASSWORD=ci/; s/^REDIS_PASSWORD=$/REDIS_PASSWORD=ci/; s/^KEYCLOAK_ADMIN_PASSWORD=$/KEYCLOAK_ADMIN_PASSWORD=ci/' .env
+          sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci/; s/^MONGO_PASSWORD=$/MONGO_PASSWORD=ci/; s/^REDIS_PASSWORD=$/REDIS_PASSWORD=ci/; s/^KEYCLOAK_ADMIN_PASSWORD=$/KEYCLOAK_ADMIN_PASSWORD=ci/; s/^MENTOR_TEST_STUDENT_PASSWORD=$/MENTOR_TEST_STUDENT_PASSWORD=ci-student/; s/^MENTOR_TEST_TUTOR_PASSWORD=$/MENTOR_TEST_TUTOR_PASSWORD=ci-tutor/; s/^MENTOR_TEST_ADMIN_PASSWORD=$/MENTOR_TEST_ADMIN_PASSWORD=ci-admin/' .env
           docker compose --profile app --profile automation config --quiet
 
   ci-ok:
     name: CI passed
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
     needs: [backend, docker-compose]
     steps:
       - run: echo "All CI checks passed."
 
   # ---------------- CD ----------------
-  deploy-qa:
-    name: Deploy to QA
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+  publish-image:
+    name: Publish images (Docker Hub and ghcr.io)
+    # push to qa: Docker Hub (used by the QA deploy) + ghcr.io, tags <sha> and qa.
+    # Manual run (workflow_dispatch) on any branch: ghcr.io only, tag <sha>, nothing is deployed (MEN-174 checks).
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/qa') || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/fix/MEN-79-'))
     needs: ci-ok
     runs-on: ubuntu-latest
-    environment: qa
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
-      - name: Trigger deploy on Render
-        env:
-          RENDER_DEPLOY_HOOK_BACKEND: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND }}
+      - name: Compute the image names and tags
+        id: cfg
         run: |
-          if [ -z "$RENDER_DEPLOY_HOOK_BACKEND" ]; then
-            echo "RENDER_DEPLOY_HOOK_BACKEND is not configured in the qa environment yet. Skipping."
+          # ghcr.io names must be lowercase (MEN-172).
+          GHCR_PREFIX="ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          IS_QA=false
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/qa" ]; then IS_QA=true; fi
+          DOCKERHUB=false
+          if [ "$IS_QA" = "true" ]; then
+            if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+              DOCKERHUB=true
+            else
+              echo "::notice::DOCKERHUB_USERNAME / DOCKERHUB_TOKEN are not configured yet. Publishing to ghcr.io only."
+            fi
+          fi
+          backend_tags="$GHCR_PREFIX/mentor-backend:$GITHUB_SHA"
+          keycloak_tags="$GHCR_PREFIX/mentor-keycloak:$GITHUB_SHA"
+          if [ "$IS_QA" = "true" ]; then
+            backend_tags="$backend_tags,$GHCR_PREFIX/mentor-backend:qa"
+            keycloak_tags="$keycloak_tags,$GHCR_PREFIX/mentor-keycloak:qa"
+          fi
+          if [ "$DOCKERHUB" = "true" ]; then
+            backend_tags="$backend_tags,$DOCKERHUB_USERNAME/mentor-backend:$GITHUB_SHA,$DOCKERHUB_USERNAME/mentor-backend:qa"
+            keycloak_tags="$keycloak_tags,$DOCKERHUB_USERNAME/mentor-keycloak:$GITHUB_SHA,$DOCKERHUB_USERNAME/mentor-keycloak:qa"
+          fi
+          {
+            echo "ghcr_prefix=$GHCR_PREFIX"
+            echo "dockerhub=$DOCKERHUB"
+            echo "backend_tags=$backend_tags"
+            echo "keycloak_tags=$keycloak_tags"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Packages (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: steps.cfg.outputs.dockerhub == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # One build per image, pushed to every registry, so Docker Hub and ghcr.io serve the same digest.
+      # The source label links the package to this repository (it inherits the repository access).
+      - name: Build and push the backend image (tagged with the commit)
+        id: backend
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ${{ steps.cfg.outputs.backend_tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=mentor-backend
+
+      - name: Build and push the Keycloak image (realm baked in)
+        id: keycloak
+        uses: docker/build-push-action@v6
+        with:
+          context: backend/docker/keycloak
+          push: true
+          tags: ${{ steps.cfg.outputs.keycloak_tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=mentor-keycloak
+
+      - name: Summary
+        env:
+          GHCR_PREFIX: ${{ steps.cfg.outputs.ghcr_prefix }}
+          BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
+          KEYCLOAK_DIGEST: ${{ steps.keycloak.outputs.digest }}
+          BACKEND_TAGS: ${{ steps.cfg.outputs.backend_tags }}
+          KEYCLOAK_TAGS: ${{ steps.cfg.outputs.keycloak_tags }}
+        run: |
+          {
+            echo "### Published images"
+            echo "| Image | Digest | Tags |"
+            echo "| --- | --- | --- |"
+            echo "| mentor-backend | \`$BACKEND_DIGEST\` | ${BACKEND_TAGS//,/<br>} |"
+            echo "| mentor-keycloak | \`$KEYCLOAK_DIGEST\` | ${KEYCLOAK_TAGS//,/<br>} |"
+            echo ""
+            echo "Pull: \`docker pull $GHCR_PREFIX/mentor-backend:$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-qa:
+    name: Deploy to QA
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa'
+    needs: publish-image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: .
+    environment: qa
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE_BACKEND }}
+      MENTOR_API_BASE_URL: ${{ vars.MENTOR_API_BASE_URL }}
+      MENTOR_APP_URL: ${{ vars.MENTOR_APP_URL }}
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/mentor-backend:${{ github.sha }}
+      KEYCLOAK_IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/mentor-keycloak:${{ github.sha }}
+      # Keycloak realm SMTP (MEN-157). Values come from the qa environment secrets and are
+      # resolved by the ${SMTP_*} placeholders in mentor-realm.json. Never echo them.
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      SMTP_FROM: ${{ secrets.SMTP_FROM }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the AWS configuration
+        id: cfg
+        run: |
+          if [ -z "$AWS_ROLE_ARN" ] || [ -z "$AWS_REGION" ] || [ -z "$ECS_CLUSTER" ] || [ -z "$ECS_SERVICE" ] || [ -z "${{ vars.DOCKERHUB_USERNAME }}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "AWS_ROLE_ARN / AWS_REGION / ECS_CLUSTER / ECS_SERVICE_BACKEND are not configured in the qa environment yet. Skipping the deploy."
           else
-            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_BACKEND"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Configure AWS credentials (OIDC)
+        if: steps.cfg.outputs.configured == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy the image to ECS Fargate
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          TASK_DEF_ARN=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].taskDefinition' --output text)
+          aws ecs describe-task-definition --task-definition "$TASK_DEF_ARN" --query taskDefinition \
+            | jq --arg IMAGE "$IMAGE" 'if ([.containerDefinitions[] | select(.name == "backend")] | length) != 1 then error("Expected exactly one backend container") else .containerDefinitions |= map(if .name == "backend" then .image = $IMAGE | .environment = ([.environment[]? | select(.name != "SOCKET_IO_ENABLED" and .name != "SOCKET_IO_HOST" and .name != "SOCKET_IO_PORT")] + [{name:"SOCKET_IO_ENABLED",value:"true"},{name:"SOCKET_IO_HOST",value:"127.0.0.1"},{name:"SOCKET_IO_PORT",value:"9092"}]) else . end) end | del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy)' > taskdef.json
+          # MEN-157: give the keycloak container the realm SMTP settings and turn on verifyEmail.
+          # Skipped (container left untouched) while the SMTP secrets are missing.
+          if [ -n "$SMTP_HOST" ] && [ -n "$SMTP_USER" ] && [ -n "$SMTP_PASSWORD" ] && [ -n "$SMTP_FROM" ]; then
+            jq --arg KC_IMAGE "$KEYCLOAK_IMAGE" '
+              def smtp_env: [
+                {name:"SMTP_HOST",value:env.SMTP_HOST},
+                {name:"SMTP_PORT",value:(env.SMTP_PORT // "" | if . == "" then "587" else . end)},
+                {name:"SMTP_USER",value:env.SMTP_USER},
+                {name:"SMTP_PASSWORD",value:env.SMTP_PASSWORD},
+                {name:"SMTP_FROM",value:env.SMTP_FROM},
+                {name:"KEYCLOAK_VERIFY_EMAIL",value:"true"}];
+              if ([.containerDefinitions[] | select(.name == "keycloak")] | length) != 1 then error("Expected exactly one keycloak container")
+              else .containerDefinitions |= map(if .name == "keycloak" then
+                (if (.image | test("/mentor-keycloak:")) then .image = $KC_IMAGE else . end)
+                | .environment = ([.environment[]? | select(.name as $n | [smtp_env[].name] | index($n) | not)] + smtp_env)
+              else . end) end' taskdef.json > taskdef.kc.json
+            mv taskdef.kc.json taskdef.json
+            echo "Keycloak SMTP settings injected (values hidden)."
+          else
+            echo "::notice::SMTP_* secrets are not configured in the qa environment. Keycloak SMTP was not changed."
+          fi
+          NEW_ARN=$(aws ecs register-task-definition --cli-input-json file://taskdef.json --query 'taskDefinition.taskDefinitionArn' --output text)
+          rm -f taskdef.json
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW_ARN" > /dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.configured == 'true'
+        with:
+          node-version: '24'
+
+      - name: Verify public QA API, CORS and Socket.IO routing
+        if: steps.cfg.outputs.configured == 'true'
+        run: node scripts/verify-qa-communication.mjs backend
   deploy-production:
     name: Deploy to production
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: ci-ok
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: .
     environment: production
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE_BACKEND }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
-      - name: Trigger deploy on Render
-        env:
-          RENDER_DEPLOY_HOOK_BACKEND: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND }}
+      - name: Check the configuration
+        id: cfg
         run: |
-          if [ -z "$RENDER_DEPLOY_HOOK_BACKEND" ]; then
-            echo "RENDER_DEPLOY_HOOK_BACKEND is not configured in the production environment yet. Skipping."
+          if [ -z "$AWS_ROLE_ARN" ] || [ -z "$AWS_REGION" ] || [ -z "$ECS_CLUSTER" ] || [ -z "$ECS_SERVICE" ] || [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "AWS and Docker Hub are not configured in the production environment yet. Skipping the deploy."
           else
-            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_BACKEND"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.configured == 'true'
+        with:
+          fetch-depth: 2
+
+      - name: Find the image validated in QA
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          # main receives qa through a merge commit: its second parent is the qa commit already built and tested in QA.
+          PROMOTED_SHA=$(git rev-parse --verify -q HEAD^2 || git rev-parse HEAD)
+          echo "PROMOTED_SHA=$PROMOTED_SHA" >> "$GITHUB_ENV"
+          echo "IMAGE=$DOCKERHUB_USERNAME/mentor-backend:$PROMOTED_SHA" >> "$GITHUB_ENV"
+
+      - name: Log in to Docker Hub
+        if: steps.cfg.outputs.configured == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tag the same image as production (no rebuild)
+        if: steps.cfg.outputs.configured == 'true'
+        run: docker buildx imagetools create -t "$DOCKERHUB_USERNAME/mentor-backend:production" "$IMAGE"
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.cfg.outputs.configured == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy the image to ECS Fargate
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          TASK_DEF_ARN=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].taskDefinition' --output text)
+          aws ecs describe-task-definition --task-definition "$TASK_DEF_ARN" --query taskDefinition \
+            | jq --arg IMAGE "$IMAGE" '.containerDefinitions[0].image = $IMAGE | del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy)' > taskdef.json
+          NEW_ARN=$(aws ecs register-task-definition --cli-input-json file://taskdef.json --query 'taskDefinition.taskDefinitionArn' --output text)
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW_ARN" > /dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
