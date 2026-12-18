@@ -26,6 +26,7 @@ export function useIsInsideAuthenticatedShell(): boolean {
 const ROUTE_ITEMS: ReadonlyArray<readonly [prefix: string, itemId: string]> = [
   ['/profile', 'profile'],
   ['/search', 'search'],
+  ['/bookings', 'bookings'],
   ['/tutor/services', 'tutor-services'],
   ['/tutor/schedule', 'tutor-schedule'],
   ['/tutor', 'tutor'],
@@ -35,6 +36,7 @@ const ROUTE_ITEMS: ReadonlyArray<readonly [prefix: string, itemId: string]> = [
 const PAGE_TITLES: Record<string, string> = {
   profile: 'Mi perfil',
   search: 'Buscar tutorías',
+  bookings: 'Mis reservas',
   'tutor-services': 'Mis servicios',
   'tutor-schedule': 'Mi horario',
   tutor: 'Panel de Tutor',
@@ -62,6 +64,7 @@ export const AuthenticatedShellLayout: React.FC = () => {
   const isAdmin = hasRole('ADMIN');
 
   const navItems: SidebarNavItem[] = useMemo(() => {
+
     const items: SidebarNavItem[] = [
       {
         id: 'dashboard',
@@ -87,6 +90,23 @@ export const AuthenticatedShellLayout: React.FC = () => {
           </Icon>
         ),
       },
+
+      {
+        id: 'bookings',
+        label: 'Mis reservas',
+        shortLabel: 'Reservas',
+        href: '/bookings',
+        icon: (
+          <Icon size={18}>
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <polyline points="9 16 11 18 15 14" />
+          </Icon>
+        ),
+      },
+
       {
         id: 'profile',
         label: 'Mi perfil',
@@ -161,6 +181,9 @@ export const AuthenticatedShellLayout: React.FC = () => {
         ),
       });
     }
+
+
+
 
     return items;
   }, [isTutor, isAdmin]);

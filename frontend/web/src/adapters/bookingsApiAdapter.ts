@@ -3,8 +3,11 @@ import type {
   BookingResponse,
   BookingsPort,
   BookingStatus,
+  CancelBookingPayload,
   CreateBookingOptions,
   CreateBookingPayload,
+  ListMyBookingsParams,
+  Page,
 } from '@/ports';
 import { buildApiRequestConfig, httpClient, normalizeApiError } from '@/services/api';
 
@@ -14,6 +17,10 @@ interface BookingApiDto {
   readonly slotId: string;
   readonly studentKeycloakId: string;
   readonly tutorKeycloakId: string;
+  readonly tutorName?: string | null;
+  readonly tutor?: { readonly id?: string; readonly fullName?: string | null } | null;
+  readonly serviceTitle?: string | null;
+  readonly subject?: string | null;
   readonly startsAt: string;
   readonly endsAt: string;
   readonly note: string | null;
@@ -21,16 +28,34 @@ interface BookingApiDto {
   readonly paymentRequired: boolean;
   readonly status: BookingStatus;
   readonly allowedActions?: readonly string[];
+  readonly reasonCode?: string | null;
+  readonly cancellationActor?: string | null;
   readonly createdAt: string;
+  readonly updatedAt?: string;
 }
 
+interface PageApiDto<T> {
+  readonly content: readonly T[];
+  readonly page?: number;
+  readonly size?: number;
+  readonly totalElements?: number;
+  readonly totalPages?: number;
+}
+
+const DEFAULT_PAGE_SIZE = 10;
+const MAX_PAGE_SIZE = 100;
+
 function mapBooking(dto: BookingApiDto): BookingResponse {
+  const resolvedTutorName = dto.tutorName ?? dto.tutor?.fullName ?? null;
   return {
     id: dto.id,
     serviceId: dto.serviceId,
     slotId: dto.slotId,
     studentKeycloakId: dto.studentKeycloakId,
     tutorKeycloakId: dto.tutorKeycloakId,
+    tutorName: resolvedTutorName,
+    serviceTitle: dto.serviceTitle ?? null,
+    subject: dto.subject ?? null,
     startsAt: dto.startsAt,
     endsAt: dto.endsAt,
     note: dto.note ?? null,
@@ -38,14 +63,18 @@ function mapBooking(dto: BookingApiDto): BookingResponse {
     paymentRequired: dto.paymentRequired,
     status: dto.status,
     allowedActions: dto.allowedActions ?? [],
+    reasonCode: dto.reasonCode ?? null,
+    cancellationActor: dto.cancellationActor ?? null,
     createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
   };
 }
 
 /**
- * `BookingsPort` implementation over `POST /api/v1/bookings` (Contract 2.3.1 / MEN-189).
- * Sends `{ serviceId, slotId }` with the per-attempt `Idempotency-Key` header and translates
- * 409 conflict codes (`SLOT_TAKEN` and `DUPLICATE_BOOKING`) into domain errors.
+ * `BookingsPort` implementation over Contract 04.05 v9 (`2.3.1`):
+ * - `POST /api/v1/bookings` with `Idempotency-Key`
+ * - `GET /api/v1/bookings/mine` (`role`, optional `status`, `page`, `size <= 100`)
+ * - `POST /api/v1/bookings/{id}/cancel` (optional `{ reason }`)
  */
 export class BookingsApiAdapter implements BookingsPort {
   async createBooking(
@@ -76,6 +105,53 @@ export class BookingsApiAdapter implements BookingsPort {
       }
       throw normalized;
     }
+  }
+
+  async listMine(
+    params: ListMyBookingsParams = {},
+    signal?: AbortSignal,
+  ): Promise<Page<BookingResponse>> {
+    const role = params.role ?? 'STUDENT';
+    const page = Math.max(0, params.page ?? 0);
+    const size = Math.min(MAX_PAGE_SIZE, Math.max(1, params.size ?? DEFAULT_PAGE_SIZE));
+
+    const response = await httpClient.get<PageApiDto<BookingApiDto>>('/bookings/mine', {
+      params: {
+        role,
+        ...(params.status ? { status: params.status } : {}),
+        page,
+        size,
+      },
+      signal,
+    });
+
+    const content = (response.data?.content ?? []).map(mapBooking);
+    const totalElements = response.data?.totalElements ?? content.length;
+    const resolvedSize = response.data?.size ?? size;
+    const totalPages =
+      response.data?.totalPages ?? Math.max(1, Math.ceil(totalElements / resolvedSize));
+
+    return {
+      content,
+      page: response.data?.page ?? page,
+      size: resolvedSize,
+      totalElements,
+      totalPages,
+    };
+  }
+
+  async cancelBooking(
+    bookingId: string,
+    payload?: CancelBookingPayload,
+    signal?: AbortSignal,
+  ): Promise<BookingResponse> {
+    const trimmedReason = payload?.reason?.trim();
+    const response = await httpClient.post<BookingApiDto>(
+      `/bookings/${bookingId}/cancel`,
+      trimmedReason ? { reason: trimmedReason } : {},
+      { signal },
+    );
+    return mapBooking(response.data);
   }
 }
 

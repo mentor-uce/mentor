@@ -1,9 +1,23 @@
+import type { Page } from './servicesPort';
+
 export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'REJECTED';
+export type BookingRole = 'STUDENT' | 'TUTOR';
 
 export interface CreateBookingPayload {
   readonly serviceId: string;
   readonly slotId: string;
   readonly note?: string | null;
+}
+
+export interface ListMyBookingsParams {
+  readonly role?: BookingRole;
+  readonly status?: BookingStatus;
+  readonly page?: number;
+  readonly size?: number;
+}
+
+export interface CancelBookingPayload {
+  readonly reason?: string;
 }
 
 export interface BookingResponse {
@@ -12,6 +26,11 @@ export interface BookingResponse {
   readonly slotId: string;
   readonly studentKeycloakId: string;
   readonly tutorKeycloakId: string;
+  /** Human-readable tutor name when supplied by the backend or resolved from service metadata. */
+  readonly tutorName?: string | null;
+  /** Optional service title/subject when enriched by the backend or service lookup. */
+  readonly serviceTitle?: string | null;
+  readonly subject?: string | null;
   readonly startsAt: string;
   readonly endsAt: string;
   readonly note: string | null;
@@ -19,7 +38,10 @@ export interface BookingResponse {
   readonly paymentRequired: boolean;
   readonly status: BookingStatus;
   readonly allowedActions: readonly string[];
+  readonly reasonCode?: string | null;
+  readonly cancellationActor?: string | null;
   readonly createdAt: string;
+  readonly updatedAt?: string;
 }
 
 export interface CreateBookingOptions {
@@ -49,5 +71,14 @@ export interface BookingsPort {
   createBooking(
     payload: CreateBookingPayload,
     options: CreateBookingOptions,
+  ): Promise<BookingResponse>;
+  listMine(
+    params?: ListMyBookingsParams,
+    signal?: AbortSignal,
+  ): Promise<Page<BookingResponse>>;
+  cancelBooking(
+    bookingId: string,
+    payload?: CancelBookingPayload,
+    signal?: AbortSignal,
   ): Promise<BookingResponse>;
 }
