@@ -36,6 +36,7 @@ jobs:
   # through Turborepo (turbo.json). The local Turbo cache (.turbo/cache) is saved with actions/cache,
   # so a task whose inputs did not change is restored instead of run again. The artifacts keep the
   # same names and paths, so frontend-deploy.yml is unchanged.
+  
   web:
     name: Web app (React + Vite)
     runs-on: ubuntu-latest
@@ -62,6 +63,9 @@ jobs:
         run: npm ci
 
       - name: Lint and build (turbo)
+        env:
+          VITE_ENABLE_SOURCEMAPS: ${{ github.ref_name == 'qa' && 'true' || 'false' }}
+          VITE_ENABLE_REACT_QUERY_DEVTOOLS: ${{ github.ref_name == 'qa' && 'true' || 'false' }}
         run: npx turbo run lint build --filter=mentor-web
 
       # Run separately so "--run" (Vitest without watch mode) only reaches the test task.

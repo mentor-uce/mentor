@@ -105,8 +105,6 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
           <RealtimeProvider>
             {children}
             <FloatingNotifications />
-            {children}
-            <FloatingNotifications />
             {ReactQueryDevtoolsProduction && (
               <Suspense fallback={null}>
                 <ReactQueryDevtoolsProduction
