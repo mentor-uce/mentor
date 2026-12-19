@@ -65,7 +65,7 @@ jobs:
       - name: Lint and build (turbo)
         env:
           VITE_ENABLE_SOURCEMAPS: ${{ github.ref_name == 'qa' && 'true' || 'false' }}
-          VITE_ENABLE_REACT_QUERY_DEVTOOLS: ${{ github.ref_name == 'qa' && 'true' || 'false' }}
+          VITE_ENABLE_DEVTOOLS: ${{ github.ref_name == 'qa' && 'true' || 'false' }}
         run: npx turbo run lint build --filter=mentor-web
 
       # Run separately so "--run" (Vitest without watch mode) only reaches the test task.
