@@ -113,6 +113,7 @@ describe('AuthenticatedShellLayout navigation', () => {
       'Buscar',
       'Reservas',
       'Perfil',
+      'Solicitudes',
       'Servicios',
       'Horario',
       'Tutor',

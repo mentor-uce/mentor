@@ -27,6 +27,7 @@ const ROUTE_ITEMS: ReadonlyArray<readonly [prefix: string, itemId: string]> = [
   ['/profile', 'profile'],
   ['/search', 'search'],
   ['/bookings', 'bookings'],
+  ['/tutor/bookings', 'tutor-bookings'],
   ['/tutor/services', 'tutor-services'],
   ['/tutor/schedule', 'tutor-schedule'],
   ['/tutor', 'tutor'],
@@ -37,6 +38,7 @@ const PAGE_TITLES: Record<string, string> = {
   profile: 'Mi perfil',
   search: 'Buscar tutorías',
   bookings: 'Mis reservas',
+  'tutor-bookings': 'Solicitudes de tutoría',
   'tutor-services': 'Mis servicios',
   'tutor-schedule': 'Mi horario',
   tutor: 'Panel de Tutor',
@@ -123,6 +125,18 @@ export const AuthenticatedShellLayout: React.FC = () => {
 
     if (isTutor) {
       items.push(
+        {
+          id: 'tutor-bookings',
+          label: 'Solicitudes',
+          shortLabel: 'Solicitudes',
+          href: '/tutor/bookings',
+          icon: (
+            <Icon size={18}>
+              <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+              <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+            </Icon>
+          ),
+        },
         {
           id: 'tutor-services',
           label: 'Mis servicios',

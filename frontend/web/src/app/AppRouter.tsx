@@ -23,6 +23,7 @@ import { TutorSchedulePage } from '@/pages/tutor/TutorSchedulePage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { Badge, Button, CardContainer } from '@/shared/ui';
 import { MyBookingsPage } from '@/pages/bookings/MyBookingsPage';
+import { TutorBookingsPage } from '@/pages/tutor/TutorBookingsPage';
 
 /**
  * Clean 404 Not Found view rendered inside `PublicAuthLayout` for unmatched routes.
@@ -183,6 +184,7 @@ export const AppRouter: React.FC = () => {
               <Route path="/tutor/services/new" element={<ServiceFormPage />} />
               <Route path="/tutor/services/:serviceId/edit" element={<ServiceFormPage />} />
               <Route path="/tutor/schedule" element={<TutorSchedulePage />} />
+              <Route path="/tutor/bookings" element={<TutorBookingsPage />} />
               <Route
                 path="/tutor/*"
                 element={<MicrofrontendHost remoteId="mfe-tutoring" />}

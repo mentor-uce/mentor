@@ -20,12 +20,18 @@ export interface CancelBookingPayload {
   readonly reason?: string;
 }
 
+export interface RejectBookingPayload {
+  readonly reason?: string;
+}
+
 export interface BookingResponse {
   readonly id: string;
   readonly serviceId: string;
   readonly slotId: string;
   readonly studentKeycloakId: string;
   readonly tutorKeycloakId: string;
+  /** Human-readable student name when supplied by the backend. */
+  readonly studentName?: string | null;
   /** Human-readable tutor name when supplied by the backend or resolved from service metadata. */
   readonly tutorName?: string | null;
   /** Optional service title/subject when enriched by the backend or service lookup. */
@@ -67,6 +73,17 @@ export class DuplicateBookingError extends Error {
   }
 }
 
+/** 409 INVALID_BOOKING_TRANSITION: booking already changed status or has already started. */
+export class InvalidBookingTransitionError extends Error {
+  constructor(
+    message = 'This booking request can no longer be modified because its state changed or the session already started.',
+  ) {
+    super(message);
+    this.name = 'InvalidBookingTransitionError';
+    Object.setPrototypeOf(this, InvalidBookingTransitionError.prototype);
+  }
+}
+
 export interface BookingsPort {
   createBooking(
     payload: CreateBookingPayload,
@@ -79,6 +96,15 @@ export interface BookingsPort {
   cancelBooking(
     bookingId: string,
     payload?: CancelBookingPayload,
+    signal?: AbortSignal,
+  ): Promise<BookingResponse>;
+  confirmBooking(
+    bookingId: string,
+    signal?: AbortSignal,
+  ): Promise<BookingResponse>;
+  rejectBooking(
+    bookingId: string,
+    payload?: RejectBookingPayload,
     signal?: AbortSignal,
   ): Promise<BookingResponse>;
 }
