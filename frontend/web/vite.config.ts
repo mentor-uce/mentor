@@ -10,30 +10,40 @@ const tauriDevHost = process.env.TAURI_DEV_HOST;
  * Configures clean path aliases (`@/*` for local source and `@design-system/*`
  * prepared for future monorepo shared design-system package consumption).
  */
-export default defineConfig(({ mode }) => ({
-  clearScreen: false,
-  build: { outDir: mode === 'desktop' || mode === 'android' ? `dist-${mode}` : 'dist' },
-  plugins: [react()],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-      '@design-system': fileURLToPath(
-        new URL('../../packages/design-system', import.meta.url),
-      ),
+export default defineConfig(({ mode }) => {
+  const isQaOrDev =
+    mode === 'qa' ||
+    mode === 'development' ||
+    process.env.VITE_ENABLE_SOURCEMAPS === 'true';
+
+  return {
+    clearScreen: false,
+    build: {
+      outDir: mode === 'desktop' || mode === 'android' ? `dist-${mode}` : 'dist',
+      sourcemap: isQaOrDev,
     },
-  },
-  server: {
-    port: 5173,
-    strictPort: true,
-    ...(tauriDevHost
-      ? {
-          host: tauriDevHost,
-          hmr: {
-            protocol: 'ws',
+    plugins: [react()],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+        '@design-system': fileURLToPath(
+          new URL('../../packages/design-system', import.meta.url),
+        ),
+      },
+    },
+    server: {
+      port: 5173,
+      strictPort: true,
+      ...(tauriDevHost
+        ? {
             host: tauriDevHost,
-            port: 5183,
-          },
-        }
-      : {}),
-  },
-}));
+            hmr: {
+              protocol: 'ws',
+              host: tauriDevHost,
+              port: 5183,
+            },
+          }
+        : {}),
+    },
+  };
+});
