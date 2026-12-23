@@ -27,7 +27,7 @@ export const RequireVerified: React.FC<RequireVerifiedProps> = ({ children }) =>
   }
 
   if (user && !user.emailVerified) {
-    const verifyUrl = `/verify-email?email=${encodeURIComponent(user.email)}`;
+    const verifyUrl = `/verify-email?email=${encodeURIComponent(user.email)}&reason=unverified`;
     return <Navigate to={verifyUrl} replace />;
   }
 
