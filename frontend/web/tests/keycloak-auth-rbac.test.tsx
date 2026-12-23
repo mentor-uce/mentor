@@ -578,7 +578,32 @@ describe('Keycloak Authentication, Protected REST API & RBAC (MEN-30)', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('verify-loc')).toHaveTextContent(
-          '/verify-email?email=unverified%40uce.edu.ec',
+          '/verify-email?email=unverified%40uce.edu.ec&reason=unverified',
+        );
+      });
+    });
+
+    it('redirects unverified ADMIN to /verify-email when accessing /admin', async () => {
+      vi.spyOn(keycloakClient, 'init').mockImplementation(async () => {
+        keycloakClient.authenticated = true;
+        keycloakClient.token = FAKE_JWT;
+        return true;
+      });
+      mockTransport = async (config) =>
+        createJsonResponse(config, 200, {
+          id: 'adm-1',
+          email: 'admin@uce.edu.ec',
+          fullName: 'Unverified Admin',
+          career: 'Sistemas',
+          isVerified: false,
+          roles: ['ADMIN'],
+        });
+
+      renderProtectedRoute('/admin');
+
+      await waitFor(() => {
+        expect(screen.getByTestId('verify-loc')).toHaveTextContent(
+          '/verify-email?email=admin%40uce.edu.ec&reason=unverified',
         );
       });
     });
