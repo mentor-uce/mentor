@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.oauth2.jwt.Jwt;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -121,6 +122,30 @@ class UserProfileControllerTests {
                 new UserProfileController.UpdateProfileRequest("Ana Real", "Sistemas"));
 
         Mockito.verify(repository).upsertProfile(Mockito.any(StudentProfile.class));
+    }
+
+    @Test void publicProfileExposesOnlyTheContractFields() {
+        var repository = Mockito.mock(UserProfileRepository.class);
+        Mockito.when(repository.findByKeycloakId("tutor-id")).thenReturn(Optional.of(
+                new StudentProfile("tutor-id", "ana@uce.edu.ec", "Ana Tutor", "Sistemas", Instant.now())));
+        Mockito.when(repository.hasPublishedServices("tutor-id")).thenReturn(true);
+
+        var profile = new UserProfileController(repository, Mockito.mock(ActivateTutorRoleUseCase.class),
+                SeedUserPolicy.disabled()).publicProfile("tutor-id");
+
+        // Comparing the whole JSON proves that neither the email nor any other field is exposed.
+        var mapper = new ObjectMapper();
+        assertEquals(
+                mapper.readTree("{\"id\":\"tutor-id\",\"fullName\":\"Ana Tutor\",\"career\":\"Sistemas\",\"isTutor\":true}"),
+                mapper.readTree(mapper.writeValueAsString(profile)));
+    }
+
+    @Test void publicProfileOfAnUnknownUserIsNotFound() {
+        var error = assertThrows(org.springframework.web.ErrorResponseException.class,
+                () -> controller.publicProfile("unknown-id"));
+
+        assertEquals(404, error.getStatusCode().value());
+        assertEquals("NOT_FOUND", error.getBody().getProperties().get("code"));
     }
 
     private Jwt jwt(Map<String, Object> claims) {

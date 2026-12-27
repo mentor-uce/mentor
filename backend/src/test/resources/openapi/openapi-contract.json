@@ -324,6 +324,23 @@
         },
         "type": "object"
       },
+      "PublicProfileResponse": {
+        "properties": {
+          "career": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isTutor": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "RejectBookingRequest": {
         "description": "Optional reason for rejecting a booking request",
         "properties": {
@@ -1914,6 +1931,53 @@
           }
         ],
         "summary": "Activate tutor role for verified student account",
+        "tags": [
+          "user-profile-controller"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/public-profile": {
+      "get": {
+        "description": "Visible to any authenticated user. Never includes the email or phone number.",
+        "operationId": "publicProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProfileResponse"
+                }
+              }
+            },
+            "description": "Public profile"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProfileResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get the public profile of a user",
         "tags": [
           "user-profile-controller"
         ]
