@@ -6,6 +6,8 @@ export {
   initKeycloak,
   KEYCLOAK_INIT_OPTIONS,
   keycloakClient,
+  resolvePostLogoutUri,
+  resolveReturnOrigin,
 } from './keycloakClient';
 
 export {
