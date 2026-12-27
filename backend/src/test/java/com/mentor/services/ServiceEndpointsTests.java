@@ -40,6 +40,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
@@ -193,6 +194,7 @@ class ServiceEndpointsTests {
         Instant from = Instant.parse("2026-12-10T00:00:00Z");
         Instant to = Instant.parse("2026-12-12T23:59:59Z");
         PageDto<ServiceResponse> page = getServicesUseCase.searchActive(
+                "student-1",
                 "  ejercicios  ",
                 "  Cálculo ",
                 "PRESENCIAL",
@@ -241,7 +243,7 @@ class ServiceEndpointsTests {
         when(repository.searchActive(any(ServiceSearchCriteria.class))).thenReturn(List.of(service));
 
         PageDto<ServiceResponse> page = getServicesUseCase.searchActive(
-                null, null, null, null, null, null, null, null, 3, 20
+                "student-1", null, null, null, null, null, null, null, null, 3, 20
         );
 
         assertTrue(page.content().isEmpty());
@@ -256,6 +258,7 @@ class ServiceEndpointsTests {
         ErrorResponseException ex = assertThrows(
                 ErrorResponseException.class,
                 () -> getServicesUseCase.searchActive(
+                        "student-1",
                         null,
                         null,
                         "HYBRID",
@@ -405,6 +408,38 @@ class ServiceEndpointsTests {
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].startsAt").value("2026-12-10T15:00:00Z"))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].endsAt").value("2026-12-10T16:00:00Z"))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].status").value("AVAILABLE"));
+    }
+
+    @Test
+    void meetingPointIsReturnedOnlyToTheOwnerTutor() throws Exception {
+        TutorService service = TutorService.create(
+                "tutor-1",
+                "Calculus tutoring",
+                "Calculus",
+                "Practice session for first year students.",
+                ServiceModality.IN_PERSON,
+                "Central Library",
+                0,
+                60,
+                Instant.parse("2026-12-09T10:00:00Z")
+        );
+        when(repository.findById(service.id())).thenReturn(Optional.of(service));
+        when(repository.searchActive(any(ServiceSearchCriteria.class))).thenReturn(List.of(service));
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
+                new ServiceController(createUseCase, updateUseCase, getServicesUseCase, getServiceSchedulesUseCase)
+        ).build();
+
+        for (String actor : List.of("tutor-1", "tutor-2", "student-1")) {
+            String expected = actor.equals("tutor-1") ? "Central Library" : null;
+            TestingAuthenticationToken user = new TestingAuthenticationToken(actor, null);
+
+            mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/services/{id}", service.id()).principal(user))
+                    .andExpect(MockMvcResultMatchers.status().isOk())
+                    .andExpect(MockMvcResultMatchers.jsonPath("$.meetingPoint").value(expected));
+            mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/services").principal(user))
+                    .andExpect(MockMvcResultMatchers.status().isOk())
+                    .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].meetingPoint").value(expected));
+        }
     }
 
     @Test
