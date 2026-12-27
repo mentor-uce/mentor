@@ -1,6 +1,7 @@
 package com.mentor.services.application;
 
 import com.mentor.services.domain.ServiceModality;
+import com.mentor.services.domain.ServiceStatus;
 import com.mentor.services.domain.TutorService;
 import java.time.Instant;
 import java.util.UUID;
@@ -17,6 +18,7 @@ public record ServiceResponse(
         int hourlyPriceCents,
         int sessionPriceCents,
         int durationMinutes,
+        ServiceStatus status,
         Instant nextAvailableSlotAt,
         int freeSlotCount,
         Instant createdAt,
@@ -50,6 +52,7 @@ public record ServiceResponse(
                 service.hourlyPriceCents(),
                 service.calculateSessionPriceCents(),
                 service.durationMinutes(),
+                service.status(),
                 nextAvailableSlotAt,
                 freeSlotCount,
                 service.createdAt(),

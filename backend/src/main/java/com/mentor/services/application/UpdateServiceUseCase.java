@@ -1,6 +1,7 @@
 package com.mentor.services.application;
 
 import com.mentor.services.domain.ServiceModality;
+import com.mentor.services.domain.ServiceStatus;
 import com.mentor.services.domain.TutorService;
 import com.mentor.shared.infrastructure.PublicSettingsProperties;
 import java.sql.Timestamp;
@@ -72,26 +73,7 @@ public class UpdateServiceUseCase {
             int hourlyPriceCents,
             int durationMinutes
     ) {
-        TutorService service = repository.findById(serviceId)
-                .orElseThrow(() -> {
-                    ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                            HttpStatus.NOT_FOUND,
-                            "Service not found"
-                    );
-                    problem.setTitle("Not found");
-                    problem.setProperty("code", "SERVICE_NOT_FOUND");
-                    return new ErrorResponseException(HttpStatus.NOT_FOUND, problem, null);
-                });
-
-        if (!service.tutorKeycloakId().equals(actorKeycloakId)) {
-            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                    HttpStatus.FORBIDDEN,
-                    "Only the service owner can update this service"
-            );
-            problem.setTitle("Forbidden");
-            problem.setProperty("code", "NOT_SERVICE_OWNER");
-            throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
-        }
+        TutorService service = findOwnedService(serviceId, actorKeycloakId);
 
         if (hasSchedules(serviceId)) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(
@@ -139,16 +121,58 @@ public class UpdateServiceUseCase {
                     now
             );
             TutorService saved = repository.save(service);
-            String tutorFullName = resolveTutorFullName(saved.tutorKeycloakId(), fallbackTutorName);
-            int freeSlotCount = countFreeSlots(saved.id(), now);
-            Instant nextSlot = findNextAvailableSlotAt(saved.id(), now).orElse(null);
-            return ServiceResponse.from(saved, tutorFullName, nextSlot, freeSlotCount);
+            return toResponse(saved, fallbackTutorName, now);
         } catch (IllegalArgumentException ex) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
             problem.setTitle("Invalid service data");
             problem.setProperty("code", "INVALID_SERVICE_REQUEST");
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, ex);
         }
+    }
+
+    /** Publishes (ACTIVE) or pauses (PAUSED) a service. Unlike an edit, it is allowed when the service has slots. */
+    public ServiceResponse changeStatus(
+            UUID serviceId,
+            String actorKeycloakId,
+            String fallbackTutorName,
+            ServiceStatus status
+    ) {
+        TutorService service = findOwnedService(serviceId, actorKeycloakId);
+        Instant now = Instant.now(clock);
+        service.changeStatus(status, now);
+        return toResponse(repository.save(service), fallbackTutorName, now);
+    }
+
+    private TutorService findOwnedService(UUID serviceId, String actorKeycloakId) {
+        TutorService service = repository.findById(serviceId)
+                .orElseThrow(() -> {
+                    ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                            HttpStatus.NOT_FOUND,
+                            "Service not found"
+                    );
+                    problem.setTitle("Not found");
+                    problem.setProperty("code", "SERVICE_NOT_FOUND");
+                    return new ErrorResponseException(HttpStatus.NOT_FOUND, problem, null);
+                });
+
+        if (!service.tutorKeycloakId().equals(actorKeycloakId)) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.FORBIDDEN,
+                    "Only the service owner can update this service"
+            );
+            problem.setTitle("Forbidden");
+            problem.setProperty("code", "NOT_SERVICE_OWNER");
+            throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
+        }
+
+        return service;
+    }
+
+    private ServiceResponse toResponse(TutorService service, String fallbackTutorName, Instant now) {
+        String tutorFullName = resolveTutorFullName(service.tutorKeycloakId(), fallbackTutorName);
+        int freeSlotCount = countFreeSlots(service.id(), now);
+        Instant nextSlot = findNextAvailableSlotAt(service.id(), now).orElse(null);
+        return ServiceResponse.from(service, tutorFullName, nextSlot, freeSlotCount);
     }
 
     private boolean hasSchedules(UUID serviceId) {

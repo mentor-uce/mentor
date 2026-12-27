@@ -123,6 +123,11 @@ public class TutorService {
         this.updatedAt = Objects.requireNonNull(now, "updatedAt must not be null");
     }
 
+    public void changeStatus(ServiceStatus status, Instant now) {
+        this.active = Objects.requireNonNull(status, "status must not be null") == ServiceStatus.ACTIVE;
+        this.updatedAt = Objects.requireNonNull(now, "updatedAt must not be null");
+    }
+
     public int calculateSessionPriceCents() {
         if (hourlyPriceCents <= 0) {
             return 0;
@@ -147,6 +152,7 @@ public class TutorService {
     public int hourlyPriceCents() { return hourlyPriceCents; }
     public int durationMinutes() { return durationMinutes; }
     public boolean active() { return active; }
+    public ServiceStatus status() { return active ? ServiceStatus.ACTIVE : ServiceStatus.PAUSED; }
     public Instant createdAt() { return createdAt; }
     public Instant updatedAt() { return updatedAt; }
 }

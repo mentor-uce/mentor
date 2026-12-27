@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -24,6 +25,7 @@ import com.mentor.services.application.ServiceResponse;
 import com.mentor.services.application.ServiceSearchCriteria;
 import com.mentor.services.application.UpdateServiceUseCase;
 import com.mentor.services.domain.ServiceModality;
+import com.mentor.services.domain.ServiceStatus;
 import com.mentor.services.domain.TutorService;
 import com.mentor.services.presentation.ServiceController;
 import com.mentor.shared.infrastructure.PublicSettingsProperties;
@@ -156,6 +158,54 @@ class ServiceEndpointsTests {
         );
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         assertEquals("SERVICE_HAS_SCHEDULES", ex.getBody().getProperties().get("code"));
+    }
+
+    @Test
+    void ownerPausesAndPublishesAService() {
+        TutorService service = existingService();
+        when(repository.findById(service.id())).thenReturn(Optional.of(service));
+
+        ServiceResponse paused = updateUseCase.changeStatus(service.id(), "tutor-1", null, ServiceStatus.PAUSED);
+        assertEquals(ServiceStatus.PAUSED, paused.status());
+        assertEquals(Instant.now(fixedClock), paused.updatedAt());
+
+        ServiceResponse active = updateUseCase.changeStatus(service.id(), "tutor-1", null, ServiceStatus.ACTIVE);
+        assertEquals(ServiceStatus.ACTIVE, active.status());
+    }
+
+    @Test
+    void changeStatusRejectsAnotherTutorAndAMissingService() {
+        TutorService service = existingService();
+        when(repository.findById(service.id())).thenReturn(Optional.of(service));
+
+        ErrorResponseException forbidden = assertThrows(
+                ErrorResponseException.class,
+                () -> updateUseCase.changeStatus(service.id(), "tutor-2", null, ServiceStatus.PAUSED)
+        );
+        assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
+        assertEquals("NOT_SERVICE_OWNER", forbidden.getBody().getProperties().get("code"));
+
+        ErrorResponseException missing = assertThrows(
+                ErrorResponseException.class,
+                () -> updateUseCase.changeStatus(UUID.randomUUID(), "tutor-1", null, ServiceStatus.PAUSED)
+        );
+        assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
+        assertEquals("SERVICE_NOT_FOUND", missing.getBody().getProperties().get("code"));
+        verify(repository, never()).save(any(TutorService.class));
+    }
+
+    private static TutorService existingService() {
+        return TutorService.create(
+                "tutor-1",
+                "Calculus tutoring",
+                "Calculus",
+                "Practice session for first year students.",
+                ServiceModality.VIRTUAL,
+                null,
+                0,
+                60,
+                Instant.parse("2026-12-09T12:00:00Z")
+        );
     }
 
     @Test

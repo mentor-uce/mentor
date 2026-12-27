@@ -79,6 +79,23 @@
         },
         "type": "object"
       },
+      "ChangeServiceStatusRequest": {
+        "description": "Payload to publish or pause a tutoring service",
+        "properties": {
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "PAUSED"
+            ],
+            "example": "PAUSED",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
       "CreateBookingRequest": {
         "description": "Payload to request a free booking",
         "properties": {
@@ -477,6 +494,13 @@
           "sessionPriceCents": {
             "format": "int32",
             "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "PAUSED"
+            ],
+            "type": "string"
           },
           "subject": {
             "type": "string"
@@ -1880,6 +1904,84 @@
           }
         },
         "summary": "List available schedules for a service",
+        "tags": [
+          "Services"
+        ]
+      }
+    },
+    "/api/v1/services/{id}/status": {
+      "patch": {
+        "description": "Changes the status of a service owned by the authenticated tutor. A PAUSED service is hidden from the search and cannot be booked; existing bookings do not change.",
+        "operationId": "changeStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeServiceStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Service status updated"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid status"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Only the service owner can update this service"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Service not found"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Publish or pause a tutoring service",
         "tags": [
           "Services"
         ]
