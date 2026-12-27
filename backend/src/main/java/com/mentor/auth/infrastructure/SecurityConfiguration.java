@@ -75,7 +75,7 @@ public class SecurityConfiguration {
                                 writeProblemResponse(request, response, HttpServletResponse.SC_FORBIDDEN,
                                         "Forbidden", "Access is denied", "FORBIDDEN")))
                 .authorizeHttpRequests(requests -> {
-                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/auth/register").permitAll();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/resend-verification").permitAll();
                     requests.requestMatchers("/actuator/health", "/actuator/health/**", "/api/v1/hello").permitAll();
                     if (publicApiDocs) {
                         // Read-only documentation (MEN-160): only GET, and only where the profile enables it.

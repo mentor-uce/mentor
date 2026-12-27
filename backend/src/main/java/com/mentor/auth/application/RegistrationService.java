@@ -3,6 +3,7 @@ package com.mentor.auth.application;
 import com.mentor.users.application.UserProfileRepository;
 import com.mentor.users.domain.StudentProfile;
 import java.time.Instant;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -45,6 +46,14 @@ public class RegistrationService {
         }
         return new Result(id,command.email(),sent,"Student account created");
     }
+    /** Returns the normalized address so callers can apply per-address limits. */
+    public String validateResendEmail(String email) {
+        String address=RegistrationCommand.normalizeEmail(email);
+        if(!RegistrationCommand.isInstitutional(address))
+            throw new RegistrationFailure(400,"Invalid verification request",Map.of("email","An institutional @uce.edu.ec email is required"));
+        return address;
+    }
+    public void resendVerification(String address) { identity.resendVerification(address); }
     private void compensate(String id) {
         try { identity.deleteCreatedStudent(id); }
         catch(RuntimeException compensation) { log.error("Registration identity compensation requires reconciliation for subject {}",id); }

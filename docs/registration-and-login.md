@@ -20,6 +20,11 @@ subject; existing accounts are never deleted or taken over by email.
 Registration buckets expire after one minute and count the immediate peer address;
 the default is 60 attempts per minute. Shared proxies may share that bucket.
 
+`POST /api/v1/auth/resend-verification` receives `{ "email": "..." }` and returns
+204 whether or not the account exists. Only an existing, unverified account gets
+the email, at most once per minute. An invalid email returns 400, a repeated
+request 429, and disabled or unavailable email delivery 503.
+
 ## Local configuration
 
 Start the PostgreSQL, Redis, MongoDB and Keycloak Compose services using the
