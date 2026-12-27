@@ -85,6 +85,7 @@ public class SecurityConfiguration {
                     }
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/socket.io", "/socket.io/").permitAll();
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/settings/public").permitAll();
+                    requests.requestMatchers("/health/live", "/health/ready").permitAll();
                     requests.requestMatchers("/actuator/**").denyAll();
                     requests.anyRequest().authenticated();
                 })
