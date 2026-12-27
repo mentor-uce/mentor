@@ -157,6 +157,7 @@ for example `http://localhost:5173,http://127.0.0.1:5173`.
 | --- | --- |
 | `http://localhost:8080/api/v1/hello` | HTTP 200 and `{"message":"Mentor backend is running"}`. |
 | `http://localhost:8080/actuator/health` | HTTP 200 and `status: UP`; no component details or secrets. Health group names may also be present. |
+| `http://localhost:8080/health/live` and `/health/ready` | HTTP 200 and `{"status":"UP"}`, or 503 when the probe is down. Public probes for Site24x7 that reuse the Actuator liveness and readiness groups. |
 | `http://localhost:8080/v3/api-docs` | OpenAPI JSON with Mentor API metadata and `/api/v1/hello`. |
 | `http://localhost:8080/swagger-ui/index.html` | Swagger UI served by this application. `/swagger-ui.html` redirects to it. |
 
