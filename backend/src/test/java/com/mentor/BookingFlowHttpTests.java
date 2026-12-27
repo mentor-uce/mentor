@@ -190,6 +190,21 @@ class BookingFlowHttpTests {
         assertEquals(400, send("GET", "/api/v1/bookings/mine?size=101", studentToken(student), null, null).statusCode());
     }
 
+    @Test void onlyTheParticipantsCanReadTheBookingDetail() throws Exception {
+        Fixture f = fixture();
+        String student = student();
+        String bookingId = json(book(student, UUID.randomUUID(), f, null)).get("id").asString();
+        String path = "/api/v1/bookings/" + bookingId;
+
+        var asStudent = send("GET", path, studentToken(student), null, null);
+        assertEquals(200, asStudent.statusCode());
+        assertEquals(bookingId, json(asStudent).get("id").asString());
+        assertEquals(200, send("GET", path, tutorToken(f.tutor()), null, null).statusCode());
+        assertError(send("GET", path, studentToken(student()), null, null), 403, "FORBIDDEN");
+        assertError(send("GET", "/api/v1/bookings/" + UUID.randomUUID(), studentToken(student), null, null), 404, "NOT_FOUND");
+        assertEquals(401, send("GET", path, null, null, null).statusCode());
+    }
+
     // -------------------------------------------------------- confirm / reject
 
     @Test void confirmingLocksTheSlotRejectsTheOtherRequestsAndBlocksNewOnes() throws Exception {
