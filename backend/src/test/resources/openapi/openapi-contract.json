@@ -814,6 +814,64 @@
         ]
       }
     },
+    "/api/v1/bookings/{id}": {
+      "get": {
+        "description": "Returns the detail of one booking. Only its student and its tutor can read it.",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Booking detail"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN (not a participant)"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a booking",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
     "/api/v1/bookings/{id}/cancel": {
       "post": {
         "description": "Either participant can cancel a PENDING or CONFIRMED booking before it starts. Cancelling a CONFIRMED booking frees the slot.",

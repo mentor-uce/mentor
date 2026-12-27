@@ -4,6 +4,7 @@ import com.mentor.bookings.application.BookingResponse;
 import com.mentor.bookings.application.CancelBookingUseCase;
 import com.mentor.bookings.application.ConfirmBookingUseCase;
 import com.mentor.bookings.application.CreateBookingUseCase;
+import com.mentor.bookings.application.GetBookingUseCase;
 import com.mentor.bookings.application.GetMyBookingsUseCase;
 import com.mentor.bookings.application.RejectBookingUseCase;
 import com.mentor.services.application.PageDto;
@@ -38,6 +39,7 @@ public class BookingController {
 
     private final CreateBookingUseCase createBookingUseCase;
     private final GetMyBookingsUseCase getMyBookingsUseCase;
+    private final GetBookingUseCase getBookingUseCase;
     private final CancelBookingUseCase cancelBookingUseCase;
     private final ConfirmBookingUseCase confirmBookingUseCase;
     private final RejectBookingUseCase rejectBookingUseCase;
@@ -45,12 +47,14 @@ public class BookingController {
     public BookingController(
             CreateBookingUseCase createBookingUseCase,
             GetMyBookingsUseCase getMyBookingsUseCase,
+            GetBookingUseCase getBookingUseCase,
             CancelBookingUseCase cancelBookingUseCase,
             ConfirmBookingUseCase confirmBookingUseCase,
             RejectBookingUseCase rejectBookingUseCase
     ) {
         this.createBookingUseCase = createBookingUseCase;
         this.getMyBookingsUseCase = getMyBookingsUseCase;
+        this.getBookingUseCase = getBookingUseCase;
         this.cancelBookingUseCase = cancelBookingUseCase;
         this.confirmBookingUseCase = confirmBookingUseCase;
         this.rejectBookingUseCase = rejectBookingUseCase;
@@ -110,6 +114,21 @@ public class BookingController {
     ) {
         return getMyBookingsUseCase.execute(
                 jwt.getSubject(), extractRoles(authentication), role, status, page, size);
+    }
+
+    @GetMapping("/{id}")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
+            summary = "Get a booking",
+            description = "Returns the detail of one booking. Only its student and its tutor can read it."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Booking detail"),
+            @ApiResponse(responseCode = "403", description = "FORBIDDEN (not a participant)"),
+            @ApiResponse(responseCode = "404", description = "NOT_FOUND")
+    })
+    public BookingResponse detail(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return getBookingUseCase.execute(jwt.getSubject(), id);
     }
 
     @PostMapping("/{id}/cancel")
