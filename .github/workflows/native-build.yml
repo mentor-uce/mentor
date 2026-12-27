@@ -7,7 +7,8 @@ name: Native builds (.exe and APK)
 #     names, so the links below always serve the latest build (MEN-121):
 #       <MENTOR_LANDING_URL>/downloads/mentor-windows-setup.exe
 #       <MENTOR_LANDING_URL>/downloads/mentor-android.apk
-#       <MENTOR_LANDING_URL>/downloads/latest.json  (version, commit and build date)
+#       <MENTOR_LANDING_URL>/downloads/latest.json  (release manifest, MEN-180: version, commit,
+#                                                    build date, size and SHA-256 of each installer)
 #
 # Runs only when a Pull Request is merged (push) into qa, or manually from the Actions tab.
 # Native builds are slow (Rust + Gradle), so they are not part of the Pull Request CI.
@@ -291,18 +292,33 @@ jobs:
           mkdir -p downloads
           cp "$exe" "downloads/$EXE_NAME"
           cp "$apk" "downloads/$APK_NAME"
-          # Small manifest so anyone can check which build the fixed links are serving.
+          # Release manifest (MEN-180): tells users and QA which build the fixed links serve and
+          # lets them check that a downloaded installer is the official one (SHA-256).
+          exe_sha256="$(sha256sum "downloads/$EXE_NAME" | cut -d ' ' -f 1)"
+          apk_sha256="$(sha256sum "downloads/$APK_NAME" | cut -d ' ' -f 1)"
+          base_url=""
+          if [ -n "$MENTOR_LANDING_URL" ]; then base_url="${MENTOR_LANDING_URL%/}/downloads"; fi
           jq -n \
             --arg version "$(jq -r .version frontend/src-tauri/tauri.conf.json)" \
             --arg commit "$GITHUB_SHA" \
             --arg builtAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg exe "$EXE_NAME" --argjson exeSize "$(stat -c %s "downloads/$EXE_NAME")" \
-            --arg apk "$APK_NAME" --argjson apkSize "$(stat -c %s "downloads/$APK_NAME")" \
-            '{version: $version, commit: $commit, builtAt: $builtAt,
-              windows: {file: $exe, bytes: $exeSize}, android: {file: $apk, bytes: $apkSize}}' \
+            --arg runUrl "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg baseUrl "$base_url" \
+            --arg exe "$EXE_NAME" --argjson exeSize "$(stat -c %s "downloads/$EXE_NAME")" --arg exeSha "$exe_sha256" \
+            --arg apk "$APK_NAME" --argjson apkSize "$(stat -c %s "downloads/$APK_NAME")" --arg apkSha "$apk_sha256" \
+            'def link($f): if $baseUrl == "" then null else "\($baseUrl)/\($f)" end;
+             {version: $version, commit: $commit, builtAt: $builtAt, runUrl: $runUrl,
+              windows: {file: $exe, url: link($exe), bytes: $exeSize, sha256: $exeSha},
+              android: {file: $apk, url: link($apk), bytes: $apkSize, sha256: $apkSha}}' \
             > downloads/latest.json
           cat downloads/latest.json
           ls -lh downloads
+          {
+            echo "### Release manifest (latest.json)"
+            echo '```json'
+            cat downloads/latest.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Configure AWS credentials (OIDC)
         if: steps.cfg.outputs.configured == 'true'
@@ -342,10 +358,24 @@ jobs:
             sleep 10
           done
           test "$commit" = "$GITHUB_SHA" || { echo "::error::$base/latest.json does not serve this build."; exit 1; }
-          curl -fsSI "$base/$EXE_NAME" > /dev/null
-          curl -fsSI "$base/$APK_NAME" > /dev/null
+          # Download the public files and compare them with the SHA-256 in the manifest (MEN-180).
+          curl -fsS "$base/latest.json" -o served-latest.json
+          for platform in windows android; do
+            file="$(jq -r ".$platform.file" served-latest.json)"
+            expected="$(jq -r ".$platform.sha256" served-latest.json)"
+            curl -fsS "$base/$file" -o "served-$file"
+            actual="$(sha256sum "served-$file" | cut -d ' ' -f 1)"
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::$base/$file SHA-256 is $actual but latest.json says $expected."
+              exit 1
+            fi
+            echo "$file SHA-256 OK: $actual"
+          done
           {
             echo "### Download links (latest QA build)"
             echo "- Windows: $base/$EXE_NAME"
             echo "- Android: $base/$APK_NAME"
+            echo "- Manifest: $base/latest.json"
+            echo ""
+            echo "The SHA-256 of the served installers matches latest.json."
           } >> "$GITHUB_STEP_SUMMARY"

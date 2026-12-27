@@ -1,15 +1,24 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from '@/features/identity';
 import { RealtimeProvider } from '@/features/realtime';
 import { NotificationType, useAppStore } from '@/store';
 import { queryClient } from './queryClient';
+import { isReactQueryDevtoolsEnabled } from './devtools';
 
 export interface AppProvidersProps {
   /** Root application tree wrapped by global providers */
   children: React.ReactNode;
 }
+
+const ReactQueryDevtoolsProduction = isReactQueryDevtoolsEnabled()
+  ? lazy(() =>
+      import('@tanstack/react-query-devtools/production').then((mod) => ({
+        default: mod.ReactQueryDevtools,
+      })),
+    )
+  : null;
 
 const TOAST_STYLES: Record<NotificationType, string> = {
   info: 'border-cielo/50 bg-white text-noche',
@@ -96,6 +105,14 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
           <RealtimeProvider>
             {children}
             <FloatingNotifications />
+            {ReactQueryDevtoolsProduction && (
+              <Suspense fallback={null}>
+                <ReactQueryDevtoolsProduction
+                  initialIsOpen={false}
+                  buttonPosition="bottom-left"
+                />
+              </Suspense>
+            )}
           </RealtimeProvider>
         </AuthProvider>
       </BrowserRouter>

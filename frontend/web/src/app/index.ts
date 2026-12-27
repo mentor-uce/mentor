@@ -5,4 +5,5 @@
 export { AppProviders } from './AppProviders';
 export type { AppProvidersProps } from './AppProviders';
 export { AppRouter } from './AppRouter';
-export { queryClient } from './queryClient';
+export { queryClient, shouldRetryQuery } from './queryClient';
+export { queryKeys } from './queryKeys';

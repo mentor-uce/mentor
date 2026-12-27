@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { servicesApiAdapter } from '@/adapters';
+import { queryKeys } from '@/app/queryKeys';
 import type {
   Page,
   ServiceResponse,
@@ -7,10 +8,7 @@ import type {
   ServicesPort,
 } from '@/ports';
 
-export const serviceSearchKeys = {
-  all: ['services'] as const,
-  search: (filters: ServiceSearchFilters) => [...serviceSearchKeys.all, 'search', filters] as const,
-};
+export const serviceSearchKeys = queryKeys.services;
 
 /** Searches tutoring services with filters and 0-indexed pagination. */
 export function useServiceSearchQuery(
@@ -18,7 +16,7 @@ export function useServiceSearchQuery(
   port: ServicesPort = servicesApiAdapter,
 ) {
   return useQuery<Page<ServiceResponse>, Error>({
-    queryKey: serviceSearchKeys.search(filters),
+    queryKey: queryKeys.services.list(filters),
     queryFn: ({ signal }) => port.search(filters, signal),
     placeholderData: keepPreviousData,
   });

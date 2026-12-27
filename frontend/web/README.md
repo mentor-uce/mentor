@@ -45,3 +45,15 @@ Stories live next to their components as `*.stories.tsx` under `src/`. The `Desi
 - Runtime URL resolution uses `window.__MENTOR_CONFIG__` (`public/config.js`) with fallback to `VITE_API_BASE_URL` and `/api/v1`.
 - All REST calls flow through `src/ports/` and `src/adapters/` backed by `src/services/api/apiClient.ts` (`httpClient`) with in-memory `Authorization: Bearer <token>` injection (no `localStorage`, `sessionStorage`, or `document.cookie`).
 - See [MEN-29 REST API Integration Guide](../../docs/frontend/MEN-29-rest-api-integration.md) for full configuration, architecture, and local validation steps.
+
+## Debugging & QA Inspection (`MEN-166`)
+
+React Query Devtools and source maps are enabled in **development** (`npm run dev`) and **QA builds** (`npm run build:qa`), and are strictly stripped from production builds (`npm run build`).
+
+1. **Open React Query Devtools:**
+   - Start the app (`npm run dev`) or open the QA deployment and click the floating **TanStack Query** icon in the bottom-left corner of the viewport.
+2. **Inspect the Query Cache:**
+   - Select any query key (e.g. `services`, `identity`, `gateway`) in the left panel to inspect its status (`fresh`, `fetching`, `stale`, `inactive`), cached `data`, `staleTime`, and trigger manual **Refetch** or **Invalidate** actions.
+3. **Inspect Failed Requests & Source Maps in Browser DevTools:**
+   - Press `F12` → **Network** tab → filter by **Fetch/XHR**, reproduce the action, click the failed request (e.g. `400`, `401`, `409`, `500`), and check **Headers** (status code, `Idempotency-Key`, `Authorization` redacted) and **Response** (`ProblemDetail` JSON with `code` and `detail`).
+   - Open the **Console** or **Sources** tab on any runtime error in QA to view original TypeScript file names and line numbers mapped via `.map` source files.

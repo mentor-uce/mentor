@@ -15,12 +15,10 @@ import {
   UserProfileResponse,
 } from '../services/identityApi';
 import { useAuthStore } from '../store/useAuthStore';
+import { queryKeys } from '@/app/queryKeys';
 
 /** Centralized TanStack Query cache keys for the Identity bounded context */
-export const identityQueryKeys = {
-  all: ['identity'] as const,
-  me: () => [...identityQueryKeys.all, 'me'] as const,
-};
+export const identityQueryKeys = queryKeys.identity;
 
 /**
  * Fetches and caches the authenticated user's profile (`GET /users/me`).
