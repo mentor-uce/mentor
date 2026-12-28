@@ -27,11 +27,12 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
     aria-label="Navegación inferior"
     className="fixed inset-x-0 bottom-0 z-30 border-t border-mentor-border bg-white/95 pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] backdrop-blur-md tablet:hidden"
   >
-    <ul className="mx-auto flex max-w-md items-stretch justify-around">
+    {/* Each item keeps a readable width; with the tutor items the bar scrolls sideways. */}
+    <ul className="mx-auto flex max-w-md items-stretch overflow-x-auto">
       {items.map((item) => {
         const isActive = item.id === activeItemId;
         return (
-          <li key={item.id} className="min-w-0 flex-1">
+          <li key={item.id} className="min-w-[4.25rem] flex-1">
             <a
               href={item.href}
               aria-current={isActive ? 'page' : undefined}

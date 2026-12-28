@@ -28,7 +28,7 @@ export const ServiceFormPage: React.FC<ServiceFormPageProps> = ({ port, settings
   const save = useSaveServiceMutation(serviceId, port);
 
   const back = (
-    <Link to={TUTOR_SERVICES_PATH} className="font-sans text-sm font-semibold text-indigo hover:underline">
+    <Link to={TUTOR_SERVICES_PATH} className="inline-block py-3 -my-3 font-sans text-sm font-semibold text-indigo hover:underline">
       ← Volver a mis servicios
     </Link>
   );

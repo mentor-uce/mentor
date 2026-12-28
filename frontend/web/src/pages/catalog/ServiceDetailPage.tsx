@@ -62,7 +62,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const backLink = (
-    <Link to={SEARCH_PATH} className="font-sans text-sm font-semibold text-indigo hover:underline">
+    <Link to={SEARCH_PATH} className="inline-block py-3 -my-3 font-sans text-sm font-semibold text-indigo hover:underline">
       ← Volver a la búsqueda
     </Link>
   );

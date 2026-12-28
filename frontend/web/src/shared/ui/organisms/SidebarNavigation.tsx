@@ -69,7 +69,7 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
   };
 
   const sidebarBody = (
-    <div className="flex h-full flex-col justify-between px-4 py-6">
+    <div className="flex min-h-full flex-col justify-between px-4 py-6">
       <div className="space-y-8">
         <div className="px-2">
           <MentorLogo isotypeSize={34} showTagline />
@@ -143,7 +143,7 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
             onClick={closeSidebar}
             aria-hidden="true"
           />
-          <aside className="relative z-50 w-64 max-w-[80vw] bg-noche text-white shadow-xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
+          <aside className="relative z-50 w-64 max-w-[80vw] overflow-y-auto bg-noche text-white shadow-xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
             {sidebarBody}
           </aside>
         </div>
