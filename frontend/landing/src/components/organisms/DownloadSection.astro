@@ -4,8 +4,9 @@
  *
  * "Download for Windows" and "Download for Android" buttons pointing to the fixed
  * links published by the Native builds workflow (MEN-121), which always serve the
- * latest QA build. The version line is filled from `latest.json` when it is available
- * and stays hidden otherwise, so the section never shows broken data.
+ * latest build. The build details (version, size, SHA-256) are filled from `latest.json`
+ * (MEN-257) when it is available and stay hidden otherwise, so the section never shows
+ * broken data. If the manifest carries absolute file URLs (PROD), the buttons use them.
  */
 import Button from '../atoms/Button.astro';
 import Container from '../atoms/Container.astro';
@@ -38,7 +39,7 @@ const buildInfoUrl = getBuildInfoUrl();
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
       <!-- Windows -->
-      <div class="flex flex-col items-center text-center bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+      <div id="download-windows-card" class="flex flex-col items-center text-center bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
         <div class="w-12 h-12 rounded-xl bg-mentor-night text-white flex items-center justify-center mb-4">
           <Icon name="monitor" class="w-6 h-6" size={24} />
         </div>
@@ -54,13 +55,28 @@ const buildInfoUrl = getBuildInfoUrl();
           <Icon name="download" class="w-5 h-5" />
           <span>Descargar para Windows</span>
         </Button>
-        <p class="text-xs text-slate-500 mt-4">
-          Si Windows muestra un aviso de SmartScreen, elige "Más información" y luego "Ejecutar de todas formas".
-        </p>
+        <dl id="download-windows-meta" class="hidden w-full text-left text-xs bg-mentor-ice/60 border border-slate-200 rounded-lg p-3 mt-5 space-y-1.5">
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Versión</dt><dd data-field="version" class="font-semibold text-mentor-night"></dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Tamaño</dt><dd data-field="size" class="font-semibold text-mentor-night"></dd></div>
+          <div>
+            <dt class="text-slate-500 mb-1">SHA-256</dt>
+            <dd class="flex items-start gap-2">
+              <code data-field="sha256" class="font-mono text-[11px] break-all text-mentor-night"></code>
+              <button type="button" data-copy-target="download-windows-meta" class="shrink-0 px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-700 hover:bg-mentor-ice focus:outline-none focus-visible:ring-2 focus-visible:ring-mentor-sky" aria-label="Copiar SHA-256 de windows">Copiar</button>
+            </dd>
+          </div>
+        </dl>
+        <ol class="w-full text-left text-sm text-slate-700 list-decimal list-inside space-y-1 mt-5">
+          <li>Descarga el instalador con el botón de arriba.</li>
+          <li>Ábrelo (mentor-windows-setup.exe) y sigue el asistente.</li>
+          <li>Si aparece SmartScreen, elige "Más información" y luego "Ejecutar de todas formas".</li>
+          <li>Inicia sesión con tu cuenta @uce.edu.ec.</li>
+        </ol>
+        <p id="download-windows-unavailable" class="hidden text-xs text-amber-700 mt-4">El instalador aún no está disponible. Inténtalo de nuevo más tarde.</p>
       </div>
 
       <!-- Android -->
-      <div class="flex flex-col items-center text-center bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+      <div id="download-android-card" class="flex flex-col items-center text-center bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
         <div class="w-12 h-12 rounded-xl bg-mentor-night text-white flex items-center justify-center mb-4">
           <Icon name="smartphone" class="w-6 h-6" size={24} />
         </div>
@@ -76,31 +92,105 @@ const buildInfoUrl = getBuildInfoUrl();
           <Icon name="download" class="w-5 h-5" />
           <span>Descargar para Android</span>
         </Button>
-        <p class="text-xs text-slate-500 mt-4">
-          Al abrir el APK, permite la instalación de apps de origen desconocido si tu celular lo pide.
-        </p>
+        <dl id="download-android-meta" class="hidden w-full text-left text-xs bg-mentor-ice/60 border border-slate-200 rounded-lg p-3 mt-5 space-y-1.5">
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Versión</dt><dd data-field="version" class="font-semibold text-mentor-night"></dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Tamaño</dt><dd data-field="size" class="font-semibold text-mentor-night"></dd></div>
+          <div>
+            <dt class="text-slate-500 mb-1">SHA-256</dt>
+            <dd class="flex items-start gap-2">
+              <code data-field="sha256" class="font-mono text-[11px] break-all text-mentor-night"></code>
+              <button type="button" data-copy-target="download-android-meta" class="shrink-0 px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-700 hover:bg-mentor-ice focus:outline-none focus-visible:ring-2 focus-visible:ring-mentor-sky" aria-label="Copiar SHA-256 de android">Copiar</button>
+            </dd>
+          </div>
+        </dl>
+        <ol class="w-full text-left text-sm text-slate-700 list-decimal list-inside space-y-1 mt-5">
+          <li>Descarga el APK desde tu celular con el botón de arriba.</li>
+          <li>Ábrelo y permite instalar apps de origen desconocido si tu celular lo pide.</li>
+          <li>Pulsa "Instalar" y abre Mentor.</li>
+          <li>Inicia sesión con tu cuenta @uce.edu.ec.</li>
+        </ol>
+        <p id="download-android-unavailable" class="hidden text-xs text-amber-700 mt-4">El APK aún no está disponible. Inténtalo de nuevo más tarde.</p>
       </div>
     </div>
   </Container>
 </section>
 
 <script define:vars={{ buildInfoUrl }}>
-  // Shows "Versión X · actualizada el <date>" from the manifest published with the installers.
+  // Fills version, size and SHA-256 from the manifest published with the installers (MEN-257).
+  function formatSize(bytes) {
+    if (typeof bytes !== 'number' || bytes <= 0) return null;
+    const mb = bytes / (1024 * 1024);
+    return `${mb.toFixed(1).replace('.', ',')} MB`;
+  }
+
+  function fillPlatform(platform, version, entry) {
+    const card = document.getElementById(`download-${platform}-card`);
+    const meta = document.getElementById(`download-${platform}-meta`);
+    if (!card || !meta || !entry) return;
+    const link = card.querySelector('a[href]');
+    if (link && typeof entry.url === 'string' && /^https:\/\//.test(entry.url)) {
+      link.setAttribute('href', entry.url);
+    }
+    const size = formatSize(entry.bytes);
+    const fields = { version, size, sha256: entry.sha256 };
+    Object.entries(fields).forEach(([name, value]) => {
+      const node = meta.querySelector(`[data-field="${name}"]`);
+      if (!node) return;
+      if (value) {
+        node.textContent = value;
+      } else {
+        // Hide rows without data instead of showing empty values.
+        (node.closest('div') || node).classList.add('hidden');
+      }
+    });
+    meta.classList.remove('hidden');
+  }
+
   fetch(buildInfoUrl, { cache: 'no-cache' })
     .then((response) => (response.ok ? response.json() : null))
     .then((info) => {
-      if (!info || !info.version || !info.builtAt) return;
+      if (!info || !info.version) return;
       const element = document.getElementById('download-build-info');
-      if (!element) return;
-      const date = new Date(info.builtAt).toLocaleDateString('es-EC', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      });
-      element.textContent = `Versión ${info.version} · actualizada el ${date}`;
-      element.classList.remove('hidden');
+      if (element && info.builtAt) {
+        const date = new Date(info.builtAt).toLocaleDateString('es-EC', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+        element.textContent = `Versión ${info.version} · actualizada el ${date}`;
+        element.classList.remove('hidden');
+      }
+      fillPlatform('windows', info.version, info.windows);
+      fillPlatform('android', info.version, info.android);
     })
     .catch(() => {
-      // No manifest yet (local dev or first deploy): keep the line hidden.
+      // No manifest yet (local dev or first deploy): keep the details hidden.
     });
+
+  // Fallback when a file is missing: probe the buttons and show a friendly notice.
+  ['windows', 'android'].forEach((platform) => {
+    const link = document.querySelector(`#download-${platform}-card a[href]`);
+    const notice = document.getElementById(`download-${platform}-unavailable`);
+    if (!link || !notice) return;
+    fetch(link.getAttribute('href'), { method: 'HEAD' })
+      .then((response) => {
+        if (!response.ok) notice.classList.remove('hidden');
+      })
+      .catch(() => {});
+  });
+
+  document.querySelectorAll('[data-copy-target]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const meta = document.getElementById(button.getAttribute('data-copy-target'));
+      const hash = meta && meta.querySelector('[data-field="sha256"]');
+      if (!hash || !hash.textContent || !navigator.clipboard) return;
+      navigator.clipboard.writeText(hash.textContent).then(() => {
+        const previous = button.textContent;
+        button.textContent = 'Copiado';
+        setTimeout(() => {
+          button.textContent = previous;
+        }, 1500);
+      });
+    });
+  });
 </script>
