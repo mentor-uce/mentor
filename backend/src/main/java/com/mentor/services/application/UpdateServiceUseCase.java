@@ -125,7 +125,7 @@ public class UpdateServiceUseCase {
         } catch (IllegalArgumentException ex) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
             problem.setTitle("Invalid service data");
-            problem.setProperty("code", "INVALID_SERVICE_REQUEST");
+            problem.setProperty("code", "VALIDATION_ERROR");
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, ex);
         }
     }
@@ -151,7 +151,7 @@ public class UpdateServiceUseCase {
                             "Service not found"
                     );
                     problem.setTitle("Not found");
-                    problem.setProperty("code", "SERVICE_NOT_FOUND");
+                    problem.setProperty("code", "NOT_FOUND");
                     return new ErrorResponseException(HttpStatus.NOT_FOUND, problem, null);
                 });
 
@@ -161,7 +161,7 @@ public class UpdateServiceUseCase {
                     "Only the service owner can update this service"
             );
             problem.setTitle("Forbidden");
-            problem.setProperty("code", "NOT_SERVICE_OWNER");
+            problem.setProperty("code", "FORBIDDEN");
             throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
         }
 

@@ -35,7 +35,9 @@ public class RegistrationController {
     }
     @ExceptionHandler(RegistrationFailure.class)
     public ResponseEntity<Map<String,Object>> failure(RegistrationFailure error) {
-        return ResponseEntity.status(error.status()).body(Map.of("message",error.getMessage(),"errors",error.errors()));
+        var body=new java.util.LinkedHashMap<String,Object>(Map.of("message",error.getMessage(),"errors",error.errors()));
+        if(error.status()==429) body.put("code","RATE_LIMITED");
+        return ResponseEntity.status(error.status()).body(body);
     }
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)
     public ResponseEntity<Map<String,String>> persistenceUnavailable() {

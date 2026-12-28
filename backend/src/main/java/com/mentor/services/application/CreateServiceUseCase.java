@@ -76,7 +76,7 @@ public class CreateServiceUseCase {
                     "Only users with TUTOR role can create services"
             );
             problem.setTitle("Forbidden");
-            problem.setProperty("code", "TUTOR_ROLE_REQUIRED");
+            problem.setProperty("code", "FORBIDDEN");
             throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
         }
 
@@ -102,7 +102,7 @@ public class CreateServiceUseCase {
         } catch (IllegalArgumentException ex) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
             problem.setTitle("Invalid service data");
-            problem.setProperty("code", "INVALID_SERVICE_REQUEST");
+            problem.setProperty("code", "VALIDATION_ERROR");
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, ex);
         }
     }

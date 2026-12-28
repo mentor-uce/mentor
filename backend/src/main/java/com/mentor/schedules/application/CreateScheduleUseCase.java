@@ -44,7 +44,7 @@ public class CreateScheduleUseCase {
                     "Only users with TUTOR role can create schedules"
             );
             problem.setTitle("Forbidden");
-            problem.setProperty("code", "TUTOR_ROLE_REQUIRED");
+            problem.setProperty("code", "FORBIDDEN");
             throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
         }
 
@@ -67,7 +67,7 @@ public class CreateScheduleUseCase {
                     "startsAt and endsAt are required"
             );
             problem.setTitle("Invalid schedule slot");
-            problem.setProperty("code", "INVALID_SCHEDULE_SLOT");
+            problem.setProperty("code", "VALIDATION_ERROR");
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
         }
 
@@ -102,7 +102,7 @@ public class CreateScheduleUseCase {
                             "Service not found"
                     );
                     problem.setTitle("Not found");
-                    problem.setProperty("code", "SERVICE_NOT_FOUND");
+                    problem.setProperty("code", "NOT_FOUND");
                     return new ErrorResponseException(HttpStatus.NOT_FOUND, problem, null);
                 });
 
@@ -112,7 +112,7 @@ public class CreateScheduleUseCase {
                     "Only the service owner can create schedules for this service"
             );
             problem.setTitle("Forbidden");
-            problem.setProperty("code", "NOT_SERVICE_OWNER");
+            problem.setProperty("code", "FORBIDDEN");
             throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
         }
 
@@ -128,7 +128,7 @@ public class CreateScheduleUseCase {
                     "Schedule slot overlaps with an existing active schedule"
             );
             problem.setTitle("Schedule conflict");
-            problem.setProperty("code", "SCHEDULE_OVERLAP");
+            problem.setProperty("code", "SLOT_OVERLAP");
             throw new ErrorResponseException(HttpStatus.CONFLICT, problem, null);
         }
 

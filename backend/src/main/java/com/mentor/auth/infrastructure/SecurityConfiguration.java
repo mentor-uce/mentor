@@ -60,7 +60,7 @@ public class SecurityConfiguration {
         AuthenticationEntryPoint unauthorizedEntryPoint = (request, response, authException) -> {
             bearerEntryPoint.commence(request, response, authException);
             writeProblemResponse(request, response, HttpServletResponse.SC_UNAUTHORIZED,
-                    "Unauthorized", "Authentication is required to access this resource", "UNAUTHORIZED");
+                    "Unauthorized", "Authentication is required to access this resource", "UNAUTHENTICATED");
         };
         return http.csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
