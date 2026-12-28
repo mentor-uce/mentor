@@ -20,6 +20,7 @@ import { ServiceSearchPage } from '@/pages/catalog/ServiceSearchPage';
 import { MyServicesPage } from '@/pages/tutor/MyServicesPage';
 import { ServiceFormPage } from '@/pages/tutor/ServiceFormPage';
 import { TutorSchedulePage } from '@/pages/tutor/TutorSchedulePage';
+import { SessionPage } from '@/pages/bookings/SessionPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { Badge, Button, CardContainer } from '@/shared/ui';
 import { MyBookingsPage } from '@/pages/bookings/MyBookingsPage';
@@ -172,6 +173,13 @@ export const AppRouter: React.FC = () => {
               <Route path="/search" element={<ServiceSearchPage />} />
               <Route path="/search/:serviceId" element={<ServiceDetailPage />} />
               <Route path="/bookings" element={<MyBookingsPage />} />
+            </Route>
+          </Route>
+
+          {/* Video session: student or tutor of the booking (the API enforces participation) */}
+          <Route element={<RequireVerified />}>
+            <Route element={<RequireRole allowedRoles={['STUDENT', 'TUTOR']} />}>
+              <Route path="/session/:bookingId" element={<SessionPage />} />
             </Route>
           </Route>
 

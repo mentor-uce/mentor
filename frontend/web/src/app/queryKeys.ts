@@ -49,6 +49,11 @@ export const queryKeys = {
         ? ([...queryKeys.bookings.all, 'mine', filters] as const)
         : ([...queryKeys.bookings.all, 'mine'] as const),
   },
+  session: {
+    all: ['session'] as const,
+    booking: (bookingId: string) => [...queryKeys.session.all, 'booking', bookingId] as const,
+    room: (bookingId: string) => [...queryKeys.session.all, 'room', bookingId] as const,
+  },
   realtime: {
     notifications: ['notifications'] as const,
     reservations: ['reservations'] as const,

@@ -330,7 +330,17 @@ export const MyBookingsPage: React.FC<MyBookingsPageProps> = ({
                                         )}
 
                                         {canCancelBooking(booking) && (
-                                            <div className="flex justify-end pt-1">
+                                            <div className="flex justify-end gap-2 pt-1">
+                                                {booking.status === 'CONFIRMED' && (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="primary"
+                                                        onClick={() => navigate(`/session/${booking.id}`)}
+                                                        aria-label={`Entrar a la sesión ${serviceTitle}`}
+                                                    >
+                                                        Entrar a la sesión
+                                                    </Button>
+                                                )}
                                                 <Button
                                                     size="sm"
                                                     variant="outline"

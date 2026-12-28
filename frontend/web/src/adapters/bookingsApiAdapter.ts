@@ -52,7 +52,7 @@ interface PageApiDto<T> {
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
 
-function mapBooking(dto: BookingApiDto): BookingResponse {
+export function mapBooking(dto: BookingApiDto): BookingResponse {
   const resolvedStudentName = dto.studentName ?? dto.student?.fullName ?? null;
   const resolvedTutorName = dto.tutorName ?? dto.tutor?.fullName ?? null;
   return {

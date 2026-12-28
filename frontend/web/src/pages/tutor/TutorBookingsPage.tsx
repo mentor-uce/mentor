@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { serviceDetailApiAdapter } from '@/adapters';
 import {
   useConfirmBookingMutation,
@@ -104,6 +105,7 @@ export const TutorBookingsPage: React.FC<TutorBookingsPageProps> = ({
   serviceDetailPort = serviceDetailApiAdapter,
   now,
 }) => {
+  const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useState<BookingStatus | 'ALL'>('ALL');
   const [page, setPage] = useState(0);
   const [resolvedTitles, setResolvedTitles] = useState<Record<string, string>>({});
@@ -400,6 +402,19 @@ export const TutorBookingsPage: React.FC<TutorBookingsPageProps> = ({
                       <p className="rounded-xl bg-hielo px-3 py-2 font-sans text-xs text-slate-700">
                         Nota del estudiante: {booking.note}
                       </p>
+                    )}
+
+                    {booking.status === 'CONFIRMED' && (
+                      <div className="flex justify-end pt-1">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => navigate(`/session/${booking.id}`)}
+                          aria-label={`Entrar a la sesión con ${studentName}`}
+                        >
+                          Entrar a la sesión
+                        </Button>
+                      </div>
                     )}
 
                     {(canConfirm || canReject) && (
