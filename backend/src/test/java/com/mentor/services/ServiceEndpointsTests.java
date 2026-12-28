@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -24,6 +25,7 @@ import com.mentor.services.application.ServiceResponse;
 import com.mentor.services.application.ServiceSearchCriteria;
 import com.mentor.services.application.UpdateServiceUseCase;
 import com.mentor.services.domain.ServiceModality;
+import com.mentor.services.domain.ServiceStatus;
 import com.mentor.services.domain.TutorService;
 import com.mentor.services.presentation.ServiceController;
 import com.mentor.shared.infrastructure.PublicSettingsProperties;
@@ -40,6 +42,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
@@ -159,6 +162,54 @@ class ServiceEndpointsTests {
     }
 
     @Test
+    void ownerPausesAndPublishesAService() {
+        TutorService service = existingService();
+        when(repository.findById(service.id())).thenReturn(Optional.of(service));
+
+        ServiceResponse paused = updateUseCase.changeStatus(service.id(), "tutor-1", null, ServiceStatus.PAUSED);
+        assertEquals(ServiceStatus.PAUSED, paused.status());
+        assertEquals(Instant.now(fixedClock), paused.updatedAt());
+
+        ServiceResponse active = updateUseCase.changeStatus(service.id(), "tutor-1", null, ServiceStatus.ACTIVE);
+        assertEquals(ServiceStatus.ACTIVE, active.status());
+    }
+
+    @Test
+    void changeStatusRejectsAnotherTutorAndAMissingService() {
+        TutorService service = existingService();
+        when(repository.findById(service.id())).thenReturn(Optional.of(service));
+
+        ErrorResponseException forbidden = assertThrows(
+                ErrorResponseException.class,
+                () -> updateUseCase.changeStatus(service.id(), "tutor-2", null, ServiceStatus.PAUSED)
+        );
+        assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
+        assertEquals("FORBIDDEN", forbidden.getBody().getProperties().get("code"));
+
+        ErrorResponseException missing = assertThrows(
+                ErrorResponseException.class,
+                () -> updateUseCase.changeStatus(UUID.randomUUID(), "tutor-1", null, ServiceStatus.PAUSED)
+        );
+        assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
+        assertEquals("NOT_FOUND", missing.getBody().getProperties().get("code"));
+        verify(repository, never()).save(any(TutorService.class));
+    }
+
+    private static TutorService existingService() {
+        return TutorService.create(
+                "tutor-1",
+                "Calculus tutoring",
+                "Calculus",
+                "Practice session for first year students.",
+                ServiceModality.VIRTUAL,
+                null,
+                0,
+                60,
+                Instant.parse("2026-12-09T12:00:00Z")
+        );
+    }
+
+    @Test
     void searchServicesPassesNormalizedFiltersAndPaginatesResults() {
         TutorService older = new TutorService(
                 UUID.fromString("11111111-1111-1111-1111-111111111111"),
@@ -193,6 +244,7 @@ class ServiceEndpointsTests {
         Instant from = Instant.parse("2026-12-10T00:00:00Z");
         Instant to = Instant.parse("2026-12-12T23:59:59Z");
         PageDto<ServiceResponse> page = getServicesUseCase.searchActive(
+                "student-1",
                 "  ejercicios  ",
                 "  Cálculo ",
                 "PRESENCIAL",
@@ -241,7 +293,7 @@ class ServiceEndpointsTests {
         when(repository.searchActive(any(ServiceSearchCriteria.class))).thenReturn(List.of(service));
 
         PageDto<ServiceResponse> page = getServicesUseCase.searchActive(
-                null, null, null, null, null, null, null, null, 3, 20
+                "student-1", null, null, null, null, null, null, null, null, 3, 20
         );
 
         assertTrue(page.content().isEmpty());
@@ -256,6 +308,7 @@ class ServiceEndpointsTests {
         ErrorResponseException ex = assertThrows(
                 ErrorResponseException.class,
                 () -> getServicesUseCase.searchActive(
+                        "student-1",
                         null,
                         null,
                         "HYBRID",
@@ -346,7 +399,7 @@ class ServiceEndpointsTests {
                 () -> getServiceSchedulesUseCase.execute(missingId, 0, 20)
         );
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
-        assertEquals("SERVICE_NOT_FOUND", ex.getBody().getProperties().get("code"));
+        assertEquals("NOT_FOUND", ex.getBody().getProperties().get("code"));
     }
 
     @Test
@@ -405,6 +458,38 @@ class ServiceEndpointsTests {
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].startsAt").value("2026-12-10T15:00:00Z"))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].endsAt").value("2026-12-10T16:00:00Z"))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].status").value("AVAILABLE"));
+    }
+
+    @Test
+    void meetingPointIsReturnedOnlyToTheOwnerTutor() throws Exception {
+        TutorService service = TutorService.create(
+                "tutor-1",
+                "Calculus tutoring",
+                "Calculus",
+                "Practice session for first year students.",
+                ServiceModality.IN_PERSON,
+                "Central Library",
+                0,
+                60,
+                Instant.parse("2026-12-09T10:00:00Z")
+        );
+        when(repository.findById(service.id())).thenReturn(Optional.of(service));
+        when(repository.searchActive(any(ServiceSearchCriteria.class))).thenReturn(List.of(service));
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
+                new ServiceController(createUseCase, updateUseCase, getServicesUseCase, getServiceSchedulesUseCase)
+        ).build();
+
+        for (String actor : List.of("tutor-1", "tutor-2", "student-1")) {
+            String expected = actor.equals("tutor-1") ? "Central Library" : null;
+            TestingAuthenticationToken user = new TestingAuthenticationToken(actor, null);
+
+            mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/services/{id}", service.id()).principal(user))
+                    .andExpect(MockMvcResultMatchers.status().isOk())
+                    .andExpect(MockMvcResultMatchers.jsonPath("$.meetingPoint").value(expected));
+            mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/services").principal(user))
+                    .andExpect(MockMvcResultMatchers.status().isOk())
+                    .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].meetingPoint").value(expected));
+        }
     }
 
     @Test

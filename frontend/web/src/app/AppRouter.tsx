@@ -171,8 +171,6 @@ export const AppRouter: React.FC = () => {
             <Route element={<RequireRole allowedRoles={['STUDENT']} />}>
               <Route path="/search" element={<ServiceSearchPage />} />
               <Route path="/search/:serviceId" element={<ServiceDetailPage />} />
-              <Route path="/search" element={<ServiceSearchPage />} />
-              <Route path="/search/:serviceId" element={<ServiceDetailPage />} />
               <Route path="/bookings" element={<MyBookingsPage />} />
             </Route>
           </Route>

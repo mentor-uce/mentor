@@ -51,8 +51,26 @@ class RegistrationHttpTests {
         assertEquals(400,register("{}").statusCode());
     }
 
-    private HttpResponse<String> register(String body) throws Exception {
-        var uri=URI.create("http://127.0.0.1:"+environment.getRequiredProperty("local.server.port")+"/api/v1/auth/register");
+    @Test void resendVerificationAnswers204ForAnyInstitutionalEmailAndLimitsRepeatedRequests() throws Exception {
+        String body="{\"email\":\"unknown-"+UUID.randomUUID()+"@uce.edu.ec\"}";
+        var response=post("resend-verification",body);
+        assertEquals(204,response.statusCode());
+        assertTrue(response.body().isEmpty());
+        var limited=post("resend-verification",body);
+        assertEquals(429,limited.statusCode());
+        assertEquals("RATE_LIMITED",json.readTree(limited.body()).get("code").asString());
+    }
+
+    @Test void resendVerificationRejectsANonInstitutionalEmail() throws Exception {
+        var response=post("resend-verification","{\"email\":\"student@gmail.com\"}");
+        assertEquals(400,response.statusCode());
+        assertTrue(json.readTree(response.body()).get("errors").has("email"));
+    }
+
+    private HttpResponse<String> register(String body) throws Exception { return post("register",body); }
+
+    private HttpResponse<String> post(String action,String body) throws Exception {
+        var uri=URI.create("http://127.0.0.1:"+environment.getRequiredProperty("local.server.port")+"/api/v1/auth/"+action);
         return http.send(HttpRequest.newBuilder(uri).header("Content-Type","application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
     }
@@ -72,6 +90,7 @@ class RegistrationHttpTests {
                 public String createStudent(RegistrationCommand command) { return UUID.randomUUID().toString(); }
                 public void deleteCreatedStudent(String id) { }
                 public boolean sendVerification(String id) { return false; }
+                public void resendVerification(String email) { }
                 @Override
                 public boolean assignTutorRole(String keycloakUserId) {
                  throw new UnsupportedOperationException("Not used in registration tests");

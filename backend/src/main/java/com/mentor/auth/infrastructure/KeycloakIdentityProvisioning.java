@@ -6,6 +6,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -18,6 +20,7 @@ import org.springframework.web.client.RestClientResponseException;
 /** Backend-only client credentials; the SPA never receives provisioning privileges. */
 @Component
 public class KeycloakIdentityProvisioning implements IdentityProvisioning {
+    private static final Logger log=LoggerFactory.getLogger(KeycloakIdentityProvisioning.class);
     private final RestClient http;
     private final String base,realm,clientId,secret;
     private final boolean sendEmail;
@@ -89,6 +92,23 @@ public class KeycloakIdentityProvisioning implements IdentityProvisioning {
                 .body(List.of("VERIFY_EMAIL")).retrieve().toBodilessEntity();
             return true;
         } catch(RestClientException unavailable) { return false; }
+    }
+    @Override
+    public void resendVerification(String email) {
+        if(!sendEmail) throw new RegistrationFailure(503,"Verification emails are not enabled");
+        List<?> users;
+        try {
+            String access=token();
+            users=http.get().uri(base+"/admin/realms/{realm}/users?email={email}&exact=true",realm,email)
+                .headers(headers->headers.setBearerAuth(access)).retrieve().body(List.class);
+        } catch(RestClientException unavailable) {
+            throw new RegistrationFailure(503,"The verification email service is temporarily unavailable");
+        }
+        if(users==null || users.isEmpty()) return;
+        if(users.get(0) instanceof Map<?,?> user && user.get("id") instanceof String id && !Boolean.TRUE.equals(user.get("emailVerified"))) {
+            // Only logged: an error response here would reveal that the account exists.
+            if(!sendVerification(id)) log.warn("Verification email could not be resent for subject {}",id);
+        }
     }
     public record Token(String access_token) {
         @Override public String toString() { return "ProvisioningToken[redacted]"; }

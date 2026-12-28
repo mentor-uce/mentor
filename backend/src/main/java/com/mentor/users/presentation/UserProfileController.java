@@ -1,10 +1,13 @@
 package com.mentor.users.presentation;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.mentor.users.application.ActivateTutorRoleUseCase;
 import com.mentor.users.application.SeedUserPolicy;
 import com.mentor.users.application.UserProfileRepository;
 import com.mentor.users.domain.StudentProfile;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -20,6 +23,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -128,6 +132,31 @@ public class UserProfileController {
         return new TutorRoleResponse(updatedUser, outcome.tokenRefreshRequired(), outcome.message());
     }
 
+    @GetMapping("/{id}/public-profile")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
+            summary = "Get the public profile of a user",
+            description = "Visible to any authenticated user. Never includes the email or phone number."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Public profile"),
+            @ApiResponse(responseCode = "404", description = "NOT_FOUND")
+    })
+    public PublicProfileResponse publicProfile(@PathVariable String id) {
+        StudentProfile profile = profiles.findByKeycloakId(id).orElseThrow(() -> {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "User not found");
+            problem.setTitle("Not found");
+            problem.setProperty("code", "NOT_FOUND");
+            return new ErrorResponseException(HttpStatus.NOT_FOUND, problem, null);
+        });
+        return new PublicProfileResponse(
+                profile.keycloakId(),
+                profile.fullName(),
+                profile.career(),
+                profiles.hasPublishedServices(id)
+        );
+    }
+
     private ProfileResponse buildProfile(Jwt jwt, List<String> roles) {
         String fullName = text(jwt, "name");
         if (fullName == null) {
@@ -184,6 +213,13 @@ public class UserProfileController {
             String career,
             boolean emailVerified,
             List<String> roles
+    ) { }
+
+    public record PublicProfileResponse(
+            String id,
+            String fullName,
+            String career,
+            @JsonProperty("isTutor") boolean isTutor
     ) { }
 
     public record TutorRoleResponse(

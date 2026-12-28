@@ -47,6 +47,16 @@ class BackendHttpSmokeTests {
     }
 
     @Test
+    void healthProbesArePublicAndReadOnly() throws Exception {
+        for (var path : new String[] { "/health/live", "/health/ready" }) {
+            var response = send(request(path).GET().build());
+            assertEquals(200, response.statusCode());
+            assertEquals("{\"status\":\"UP\"}", response.body());
+            assertEquals(405, send(request(path).POST(HttpRequest.BodyPublishers.noBody()).build()).statusCode());
+        }
+    }
+
+    @Test
     void sensitiveActuatorEndpointsRejectAnonymousRequests() throws Exception {
         assertEquals(401, send(request("/actuator/env").GET().build()).statusCode());
         assertEquals(401, send(request("/actuator/configprops").GET().build()).statusCode());

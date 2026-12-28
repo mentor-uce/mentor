@@ -142,6 +142,15 @@ export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
           </p>
         </div>
 
+        {/* Shown when RequireVerified redirected here from a protected route */}
+        {searchParams.get('reason') === 'unverified' && (
+          <AlertBanner
+            variant="warning"
+            title="Verificación requerida"
+            message="Debes verificar tu correo institucional @uce.edu.ec para acceder a esta sección."
+          />
+        )}
+
         {/* Confirmation Banner after Resend */}
         {resendSuccessMsg && (
           <AlertBanner
