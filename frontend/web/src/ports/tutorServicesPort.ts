@@ -6,8 +6,13 @@
  */
 import type { ServiceModality, ServiceResponse } from './servicesPort';
 
+/** `ACTIVE` services are in the public search; `PAUSED` ones are hidden and cannot be booked. */
+export type ServiceStatus = 'ACTIVE' | 'PAUSED';
+
 /** A service owned by the signed-in tutor. */
 export interface TutorServiceResponse extends ServiceResponse {
+  /** Publication status (`PATCH /services/{id}/status`). */
+  readonly status: ServiceStatus;
   /** Number of AVAILABLE slots linked to the service ("N libres" in the Figma list). */
   readonly freeSlotCount: number;
 }
@@ -37,6 +42,8 @@ export interface TutorServicesPort {
   getMine(serviceId: string): Promise<TutorServiceResponse>;
   create(values: ServiceFormValues): Promise<TutorServiceResponse>;
   update(serviceId: string, values: ServiceFormValues): Promise<TutorServiceResponse>;
+  /** Publishes (`ACTIVE`) or pauses (`PAUSED`) a service owned by the tutor. */
+  setStatus(serviceId: string, status: ServiceStatus): Promise<TutorServiceResponse>;
 }
 
 export interface PublicSettingsPort {

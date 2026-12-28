@@ -29,6 +29,7 @@ export type {
   PublicSettings,
   PublicSettingsPort,
   ServiceFormValues,
+  ServiceStatus,
   TutorServiceResponse,
   TutorServicesPort,
 } from './tutorServicesPort';

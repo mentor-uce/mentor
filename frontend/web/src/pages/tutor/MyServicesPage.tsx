@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatPriceCents } from '@/features/catalog/model/buildSearchParams';
-import { useMyServicesQuery } from '@/features/tutor-services/hooks/useTutorServices';
+import { useMyServicesQuery, useServiceStatusMutation } from '@/features/tutor-services/hooks/useTutorServices';
 import type { TutorServiceResponse, TutorServicesPort } from '@/ports';
 import { AlertBanner, Button, CardContainer, Input, Spinner } from '@/shared/ui';
 
@@ -21,6 +21,7 @@ function matches(service: TutorServiceResponse, text: string): boolean {
 export const MyServicesPage: React.FC<MyServicesPageProps> = ({ port }) => {
   const navigate = useNavigate();
   const query = useMyServicesQuery(port);
+  const statusMutation = useServiceStatusMutation(port);
   const [text, setText] = useState('');
 
   const services = useMemo(() => query.data ?? [], [query.data]);
@@ -39,6 +40,14 @@ export const MyServicesPage: React.FC<MyServicesPageProps> = ({ port }) => {
           Nuevo servicio
         </Button>
       </header>
+
+      {statusMutation.isError && (
+        <AlertBanner
+          variant="error"
+          title="No se pudo cambiar el estado"
+          message="Revertimos el cambio. Inténtalo de nuevo en unos segundos."
+        />
+      )}
 
       <Input
         type="search"
@@ -80,7 +89,25 @@ export const MyServicesPage: React.FC<MyServicesPageProps> = ({ port }) => {
           {visible.map((service) => (
             <li key={service.id}>
               <CardContainer variant="bordered" className="space-y-2 p-4">
-                <h2 className="font-sans text-sm font-semibold text-noche">{service.title}</h2>
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="font-sans text-sm font-semibold text-noche">{service.title}</h2>
+                  <label className="flex shrink-0 items-center gap-2 font-sans text-xs text-slate-600">
+                    <span>{service.status === 'ACTIVE' ? 'Publicado' : 'Pausado'}</span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      className="h-4 w-8 cursor-pointer accent-indigo"
+                      checked={service.status === 'ACTIVE'}
+                      onChange={(e) =>
+                        statusMutation.mutate({
+                          serviceId: service.id,
+                          status: e.target.checked ? 'ACTIVE' : 'PAUSED',
+                        })
+                      }
+                      aria-label={`${service.status === 'ACTIVE' ? 'Pausar' : 'Publicar'} ${service.title}`}
+                    />
+                  </label>
+                </div>
                 <p className="font-sans text-xs text-slate-600">
                   {service.modality === 'VIRTUAL' ? 'Online' : 'Presencial'}
                   {' · '}

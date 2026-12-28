@@ -6,7 +6,12 @@ import {
 import { ServiceNotFoundError } from '@/ports';
 import type { ServiceFormValues } from '@/ports';
 
-const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
+const http = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+  patch: vi.fn(),
+}));
 vi.mock('@/services/api', () => ({ httpClient: http }));
 
 const DTO = {
@@ -94,6 +99,24 @@ describe('TutorServicesApiAdapter', () => {
       expect.objectContaining({ modality: 'IN_PERSON', meetingPoint: 'Library', hourlyPriceCents: 450 }),
     );
     expect(updated.meetingPoint).toBe('Library');
+  });
+});
+
+describe('TutorServicesApiAdapter status (MEN-264)', () => {
+  it('maps the status of the service and defaults to ACTIVE when absent', async () => {
+    http.get.mockResolvedValue({
+      data: { content: [{ ...DTO, status: 'PAUSED' }, DTO] },
+    });
+    const list = await new TutorServicesApiAdapter().listMine();
+    expect(list.map((s) => s.status)).toEqual(['PAUSED', 'ACTIVE']);
+  });
+
+  it('pauses a service with PATCH /services/{id}/status', async () => {
+    http.patch.mockResolvedValue({ data: { ...DTO, status: 'PAUSED' } });
+    const updated = await new TutorServicesApiAdapter().setStatus('svc-1', 'PAUSED');
+
+    expect(http.patch).toHaveBeenCalledWith('/services/svc-1/status', { status: 'PAUSED' });
+    expect(updated.status).toBe('PAUSED');
   });
 });
 
