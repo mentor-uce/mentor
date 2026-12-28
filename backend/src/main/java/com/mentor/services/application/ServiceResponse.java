@@ -36,6 +36,16 @@ public record ServiceResponse(
             Instant nextAvailableSlotAt,
             int freeSlotCount
     ) {
+        return from(service, tutorFullName, nextAvailableSlotAt, freeSlotCount, true);
+    }
+
+    public static ServiceResponse from(
+            TutorService service,
+            String tutorFullName,
+            Instant nextAvailableSlotAt,
+            int freeSlotCount,
+            boolean showMeetingPoint
+    ) {
         String resolvedName = (tutorFullName == null || tutorFullName.isBlank())
                 ? service.tutorKeycloakId()
                 : tutorFullName;
@@ -47,7 +57,7 @@ public record ServiceResponse(
                 service.subject(),
                 service.description(),
                 service.modality(),
-                service.meetingPoint(),
+                showMeetingPoint ? service.meetingPoint() : null,
                 "USD",
                 service.hourlyPriceCents(),
                 service.calculateSessionPriceCents(),

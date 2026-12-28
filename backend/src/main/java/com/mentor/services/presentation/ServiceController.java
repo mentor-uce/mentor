@@ -244,8 +244,8 @@ public class ServiceController {
             @ApiResponse(responseCode = "200", description = "Service found"),
             @ApiResponse(responseCode = "404", description = "Service not found")
     })
-    public ServiceResponse getById(@PathVariable UUID id) {
-        return getServicesUseCase.getById(id);
+    public ServiceResponse getById(@PathVariable UUID id, Authentication authentication) {
+        return getServicesUseCase.getById(id, actorId(authentication));
     }
 
     @GetMapping("/{id}/schedules")
@@ -287,6 +287,7 @@ public class ServiceController {
             @ApiResponse(responseCode = "400", description = "Invalid filter, sort, or pagination parameters")
     })
     public PageDto<ServiceResponse> list(
+            Authentication authentication,
             @Parameter(description = "Free-text search across title, subject, and description")
             @RequestParam(required = false) String q,
             @Parameter(description = "Case-insensitive substring filter on subject")
@@ -307,6 +308,7 @@ public class ServiceController {
             @RequestParam(defaultValue = "20") int size
     ) {
         return getServicesUseCase.searchActive(
+                actorId(authentication),
                 q,
                 subject,
                 modality,
@@ -318,6 +320,10 @@ public class ServiceController {
                 page,
                 size
         );
+    }
+
+    private static String actorId(Authentication authentication) {
+        return authentication == null ? null : authentication.getName();
     }
 
     private static List<String> extractRoles(Authentication authentication) {
