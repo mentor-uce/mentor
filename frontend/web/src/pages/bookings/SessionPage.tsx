@@ -1,10 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  buildRoomEmbedUrl,
   useSessionBookingQuery,
   useVideoRoomQuery,
+  ZoomRoom,
 } from '@/features/session';
+import { useAuthStore } from '@/features/identity';
+import { queryKeys } from '@/app/queryKeys';
 import { formatSlotDay, formatSlotRange } from '@/features/catalog/model/buildSearchParams';
 import { VideoRoomError } from '@/ports';
 import type { VideoRoomPort } from '@/ports';
@@ -80,6 +83,8 @@ export const SessionPage: React.FC<SessionPageProps> = ({ port }) => {
   const booking = useSessionBookingQuery(bookingId, port);
   const [joining, setJoining] = useState(false);
   const room = useVideoRoomQuery(bookingId, joining, port);
+  const queryClient = useQueryClient();
+  const currentUser = useAuthStore((state) => state.user);
 
   const backLink = (
     <Link to="/dashboard" className="font-sans text-sm font-semibold text-indigo hover:underline">
@@ -119,7 +124,14 @@ export const SessionPage: React.FC<SessionPageProps> = ({ port }) => {
 
   const data = booking.data;
   const title = data.serviceTitle ?? data.subject ?? 'Tutoría';
-  const embedUrl = room.data ? buildRoomEmbedUrl(room.data.joinUrl, room.data.accessToken) : null;
+  const credentials = room.data?.sessionName && room.data.accessToken ? room.data : null;
+  const userName = currentUser?.fullName || 'Participante';
+
+  /** Credentials are short-lived: drop them on leaving so joining again asks for fresh ones. */
+  const handleLeave = () => {
+    queryClient.removeQueries({ queryKey: queryKeys.session.room(bookingId ?? '') });
+    setJoining(false);
+  };
   const roomError = room.error ? describeRoomError(room.error) : null;
 
   return (
@@ -140,13 +152,12 @@ export const SessionPage: React.FC<SessionPageProps> = ({ port }) => {
         />
       ) : (
         <>
-          {embedUrl ? (
-            <iframe
-              title="Sala de video"
-              src={embedUrl}
-              allow="camera; microphone; fullscreen; display-capture; autoplay"
-              referrerPolicy="no-referrer"
-              className="h-[70vh] min-h-[360px] w-full rounded-2xl border border-mentor-border bg-noche"
+          {credentials ? (
+            <ZoomRoom
+              sessionName={credentials.sessionName}
+              accessToken={credentials.accessToken}
+              userName={userName}
+              onLeave={handleLeave}
             />
           ) : (
             <CardContainer variant="bordered" className="space-y-3 p-5">
@@ -154,11 +165,11 @@ export const SessionPage: React.FC<SessionPageProps> = ({ port }) => {
                 Entra a la sala cuando sea la hora. Tu navegador te pedirá permiso para usar la cámara
                 y el micrófono.
               </p>
-              {room.isSuccess && !embedUrl && (
+              {room.isSuccess && !credentials && (
                 <AlertBanner
                   variant="error"
-                  title="Enlace de sala no válido"
-                  message="El proveedor devolvió un enlace que no es seguro. Avisa al equipo."
+                  title="Credenciales de sala no válidas"
+                  message="El servicio de video no devolvió los datos para entrar. Avisa al equipo."
                 />
               )}
               {roomError && (

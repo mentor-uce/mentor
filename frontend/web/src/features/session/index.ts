@@ -1,2 +1,3 @@
 export { useSessionBookingQuery, useVideoRoomQuery } from './useSessionQueries';
-export { buildRoomEmbedUrl } from './roomUrl';
+export { ZoomRoom } from './ZoomRoom';
+export type { ZoomRoomProps, ZoomSdkLoader } from './ZoomRoom';

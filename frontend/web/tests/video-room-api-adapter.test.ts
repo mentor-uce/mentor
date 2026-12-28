@@ -18,11 +18,12 @@ function reject(statusCode: number, code?: string) {
 describe('VideoRoomApiAdapter (MEN-227)', () => {
   it('reads the room from GET /bookings/{id}/video-room', async () => {
     http.get.mockResolvedValue({
-      data: { bookingId: 'b', provider: 'p', status: 'READY', joinUrl: 'https://x.y', opensAt: 'a', closesAt: 'b' },
+      data: { bookingId: 'b', provider: 'p', status: 'READY', sessionName: 'booking-b', accessToken: 'jwt', opensAt: 'a', closesAt: 'b' },
     });
     const room = await new VideoRoomApiAdapter().getVideoRoom('b');
     expect(http.get.mock.calls[0][0]).toBe('/bookings/b/video-room');
-    expect(room.accessToken).toBeNull();
+    expect(room.joinUrl).toBeNull();
+    expect(room.sessionName).toBe('booking-b');
   });
 
   it.each([

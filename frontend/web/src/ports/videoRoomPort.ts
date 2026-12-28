@@ -10,9 +10,12 @@ export interface VideoRoomResponse {
   /** Identifier of the integration chosen for the external provider. */
   readonly provider: string;
   readonly status: 'READY';
-  readonly joinUrl: string;
-  /** `null` when the secure integration does not need to expose one. */
-  readonly accessToken: string | null;
+  /** Zoom Video SDK session name (topic) to pass to `client.join`. */
+  readonly sessionName: string;
+  /** Short-lived Video SDK JWT to pass to `client.join`. Never put it in a URL. */
+  readonly accessToken: string;
+  /** Always `null` with the Zoom Video SDK, which has no join link. */
+  readonly joinUrl: string | null;
   readonly opensAt: string;
   readonly closesAt: string;
 }

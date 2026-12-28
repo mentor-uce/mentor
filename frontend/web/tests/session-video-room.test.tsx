@@ -5,10 +5,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildRoomEmbedUrl } from '@/features/session';
 import { SessionPage } from '@/pages/bookings/SessionPage';
 import { VideoRoomError } from '@/ports';
 import type { BookingResponse, VideoRoomPort, VideoRoomResponse } from '@/ports';
+import { makeFakeZoomSdk } from './helpers/fakeZoomSdk';
+
+// The SDK module is cached after its first import, so it delegates to the fake of the running test.
+const zoom = vi.hoisted(() => ({
+  current: null as null | { default: { createClient: () => unknown } },
+}));
+vi.mock('@zoom/videosdk', () => ({
+  default: { createClient: () => zoom.current?.default.createClient() },
+  VideoQuality: { Video_360P: 2 },
+}));
 
 afterEach(cleanup);
 
@@ -31,10 +40,11 @@ const BOOKING: BookingResponse = {
 
 const ROOM: VideoRoomResponse = {
   bookingId: 'b-1',
-  provider: 'jitsi',
+  provider: 'zoom',
   status: 'READY',
-  joinUrl: 'https://meet.example.com/room-b1',
-  accessToken: 'tok',
+  sessionName: 'booking-b1',
+  accessToken: 'jwt-token',
+  joinUrl: null,
   opensAt: '2026-12-29T14:50:00Z',
   closesAt: '2026-12-29T16:10:00Z',
 };
@@ -60,36 +70,25 @@ function makePort(overrides: Partial<VideoRoomPort> = {}): VideoRoomPort {
   };
 }
 
-describe('buildRoomEmbedUrl', () => {
-  it('accepts https and adds the token', () => {
-    expect(buildRoomEmbedUrl('https://meet.example.com/r', 'abc')).toBe(
-      'https://meet.example.com/r?token=abc',
-    );
-    expect(buildRoomEmbedUrl('https://meet.example.com/r', null)).toBe('https://meet.example.com/r');
-  });
-
-  it('rejects non-https and invalid urls', () => {
-    expect(buildRoomEmbedUrl('http://meet.example.com/r', null)).toBeNull();
-    expect(buildRoomEmbedUrl('javascript:alert(1)', null)).toBeNull();
-    expect(buildRoomEmbedUrl('not a url', null)).toBeNull();
-  });
-});
-
 describe('SessionPage (MEN-227)', () => {
-  it('does not ask for the room until the user presses join, then embeds it with camera and mic', async () => {
+  it('does not ask for the room until the user presses join, then joins the Zoom session', async () => {
+    const fake = makeFakeZoomSdk();
+    zoom.current = fake.sdk as unknown as typeof zoom.current;
     const port = makePort();
     renderPage(port);
+    expect(port.getVideoRoom).not.toHaveBeenCalled();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Unirme a la sala' }));
 
-    const frame = await screen.findByTitle('Sala de video');
-    expect(frame).toHaveAttribute('src', 'https://meet.example.com/room-b1?token=tok');
-    expect(frame.getAttribute('allow')).toContain('camera');
-    expect(frame.getAttribute('allow')).toContain('microphone');
+    await waitFor(() => expect(fake.client.join).toHaveBeenCalledTimes(1));
+    expect(fake.client.join).toHaveBeenCalledWith('booking-b1', 'jwt-token', 'Participante');
     expect(port.getVideoRoom).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTitle('Sala de video')).not.toBeInTheDocument();
   });
 
   it('shows "Preparando la sala" on ROOM_PROVISIONING and joins on retry', async () => {
+    const fake = makeFakeZoomSdk();
+    zoom.current = fake.sdk as unknown as typeof zoom.current;
     const getVideoRoom = vi
       .fn<VideoRoomPort['getVideoRoom']>()
       .mockRejectedValueOnce(new VideoRoomError('PROVISIONING'))
@@ -100,7 +99,7 @@ describe('SessionPage (MEN-227)', () => {
     expect(await screen.findByText('Preparando la sala')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-    expect(await screen.findByTitle('Sala de video')).toBeInTheDocument();
+    await waitFor(() => expect(fake.client.join).toHaveBeenCalledTimes(1));
   });
 
   it.each([
@@ -130,12 +129,12 @@ describe('SessionPage (MEN-227)', () => {
     await waitFor(() => expect(port.getVideoRoom).not.toHaveBeenCalled());
   });
 
-  it('refuses to embed an insecure join url', async () => {
-    renderPage(
-      makePort({ getVideoRoom: vi.fn(async () => ({ ...ROOM, joinUrl: 'http://insecure.example.com' })) }),
-    );
+  it('refuses a room response without the Zoom credentials', async () => {
+    const fake = makeFakeZoomSdk();
+    zoom.current = fake.sdk as unknown as typeof zoom.current;
+    renderPage(makePort({ getVideoRoom: vi.fn(async () => ({ ...ROOM, accessToken: '' })) }));
     fireEvent.click(await screen.findByRole('button', { name: 'Unirme a la sala' }));
-    expect(await screen.findByText('Enlace de sala no válido')).toBeInTheDocument();
-    expect(screen.queryByTitle('Sala de video')).not.toBeInTheDocument();
+    expect(await screen.findByText('Credenciales de sala no válidas')).toBeInTheDocument();
+    expect(fake.client.join).not.toHaveBeenCalled();
   });
 });

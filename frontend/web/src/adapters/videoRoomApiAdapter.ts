@@ -29,7 +29,7 @@ export class VideoRoomApiAdapter implements VideoRoomPort {
         `/bookings/${encodeURIComponent(bookingId)}/video-room`,
         { signal },
       );
-      return { ...response.data, accessToken: response.data.accessToken ?? null };
+      return { ...response.data, joinUrl: response.data.joinUrl ?? null };
     } catch (error) {
       const normalized = normalizeApiError(error);
       if (normalized.statusCode === 403 || normalized.statusCode === 404) {
