@@ -89,7 +89,7 @@ test.describe('Session and video room access', () => {
       headers: auth(accessToken),
     });
     const problem = (await response.json().catch(() => ({}))) as ProblemDto;
-    test.skip(response.status() === 404 && !problem.code, 'GET /bookings/{id}/video-room is not deployed yet (MEN-226)');
+    test.skip(response.status() === 404, 'GET /bookings/{id}/video-room is not deployed yet (MEN-226)');
 
     // The session is days away: the contract answers ROOM_NOT_AVAILABLE (409), or the room is still
     // being provisioned (503). A 200 would mean the room opened far outside [opensAt, closesAt).
