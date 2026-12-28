@@ -83,6 +83,14 @@ export interface UserProfileResponse {
   createdAt: string;
 }
 
+/** Public data of a user (`GET /users/{id}/public-profile`): no email, bio, photo or ratings yet. */
+export interface PublicProfileResponse {
+  id: string;
+  fullName: string;
+  career: string;
+  isTutor: boolean;
+}
+
 export interface UpdateUserProfileRequest {
   fullName: string;
   career: string;
@@ -125,6 +133,20 @@ export async function resendVerificationEmail(
   const response = await apiClient.post<ResendVerificationResponse>(
     '/auth/resend-verification',
     { email: payload.email.trim() },
+  );
+  return response.data;
+}
+
+/**
+ * Fetches the public profile of any user (`GET /users/{id}/public-profile`).
+ */
+export async function getPublicProfile(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<PublicProfileResponse> {
+  const response = await apiClient.get<PublicProfileResponse>(
+    `/users/${encodeURIComponent(userId)}/public-profile`,
+    { signal },
   );
   return response.data;
 }

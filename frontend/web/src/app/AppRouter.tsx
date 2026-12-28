@@ -21,6 +21,7 @@ import { MyServicesPage } from '@/pages/tutor/MyServicesPage';
 import { ServiceFormPage } from '@/pages/tutor/ServiceFormPage';
 import { TutorSchedulePage } from '@/pages/tutor/TutorSchedulePage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
+import { PublicTutorProfilePage } from '@/pages/profile/PublicTutorProfilePage';
 import { Badge, Button, CardContainer } from '@/shared/ui';
 import { MyBookingsPage } from '@/pages/bookings/MyBookingsPage';
 import { TutorBookingsPage } from '@/pages/tutor/TutorBookingsPage';
@@ -173,6 +174,11 @@ export const AppRouter: React.FC = () => {
               <Route path="/search/:serviceId" element={<ServiceDetailPage />} />
               <Route path="/bookings" element={<MyBookingsPage />} />
             </Route>
+          </Route>
+
+          {/* Public tutor profile: any verified role */}
+          <Route element={<RequireVerified />}>
+            <Route path="/tutors/:id" element={<PublicTutorProfilePage />} />
           </Route>
 
           {/* Verified Tutor Routes */}
