@@ -56,7 +56,9 @@ class RegistrationHttpTests {
         var response=post("resend-verification",body);
         assertEquals(204,response.statusCode());
         assertTrue(response.body().isEmpty());
-        assertEquals(429,post("resend-verification",body).statusCode());
+        var limited=post("resend-verification",body);
+        assertEquals(429,limited.statusCode());
+        assertEquals("RATE_LIMITED",json.readTree(limited.body()).get("code").asString());
     }
 
     @Test void resendVerificationRejectsANonInstitutionalEmail() throws Exception {

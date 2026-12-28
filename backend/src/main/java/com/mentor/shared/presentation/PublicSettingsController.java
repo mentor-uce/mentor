@@ -4,6 +4,7 @@ import com.mentor.shared.infrastructure.PublicSettingsProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +32,7 @@ public class PublicSettingsController {
             description = "Public settings retrieved",
             content = @Content(
                     mediaType = "application/json",
+                    schema = @Schema(implementation = PublicSettingsResponse.class),
                     examples = @ExampleObject(
                             value = """
                                     {

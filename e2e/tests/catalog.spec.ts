@@ -7,7 +7,7 @@ import { API_URL, WEB_ORIGIN, expect, test } from './helpers';
 test.describe.configure({ mode: 'serial' });
 
 // Only the HTTP status of error responses is asserted: on the real stack the 400 and 409 bodies come
-// back as Spring's default error body without the `code` (PAID_BOOKINGS_DISABLED, SCHEDULE_OVERLAP,
+// back as Spring's default error body without the `code` (PAID_BOOKINGS_DISABLED, SLOT_OVERLAP,
 // VALIDATION_ERROR) that 04.05 promises. Reported separately; add the code checks once that is fixed.
 
 interface ServiceDto {

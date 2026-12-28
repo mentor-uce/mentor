@@ -117,7 +117,7 @@ class ScheduleEndpointsTests {
                 )
         );
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
-        assertEquals("SERVICE_NOT_FOUND", ex.getBody().getProperties().get("code"));
+        assertEquals("NOT_FOUND", ex.getBody().getProperties().get("code"));
         verify(repository, never()).save(any());
     }
 
@@ -134,7 +134,7 @@ class ScheduleEndpointsTests {
                 )
         );
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-        assertEquals("NOT_SERVICE_OWNER", ex.getBody().getProperties().get("code"));
+        assertEquals("FORBIDDEN", ex.getBody().getProperties().get("code"));
         verify(repository, never()).save(any());
     }
 
@@ -181,7 +181,7 @@ class ScheduleEndpointsTests {
                 () -> createUseCase.execute("tutor-1", List.of("TUTOR"), ownedServiceId, starts, ends)
         );
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertEquals("SCHEDULE_OVERLAP", ex.getBody().getProperties().get("code"));
+        assertEquals("SLOT_OVERLAP", ex.getBody().getProperties().get("code"));
     }
 
     @Test

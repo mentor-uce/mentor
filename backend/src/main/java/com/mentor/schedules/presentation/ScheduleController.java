@@ -77,7 +77,7 @@ public class ScheduleController {
             @ApiResponse(responseCode = "400", description = "Missing serviceId, invalid duration (INVALID_SLOT_DURATION), time order, or past startsAt (SLOT_IN_PAST)"),
             @ApiResponse(responseCode = "403", description = "Only TUTOR service owners can create schedules"),
             @ApiResponse(responseCode = "404", description = "Referenced service not found"),
-            @ApiResponse(responseCode = "409", description = "Schedule slot overlaps with an existing slot (SCHEDULE_OVERLAP)")
+            @ApiResponse(responseCode = "409", description = "Schedule slot overlaps with an existing slot (SLOT_OVERLAP)")
     })
     public ResponseEntity<ScheduleResponse> create(
             @AuthenticationPrincipal Jwt jwt,
