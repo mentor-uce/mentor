@@ -32,7 +32,7 @@ name: Native builds (.exe and APK)
 
 on:
   push:
-    branches: [qa]
+    branches: [qa, main]
     paths: ['frontend/**', '.github/workflows/native-build.yml']
   workflow_dispatch:
 
@@ -47,7 +47,7 @@ jobs:
   desktop:
     name: Windows desktop (.exe)
     runs-on: windows-latest
-    environment: qa
+    environment: ${{ github.ref_name == 'main' && 'production' || 'qa' }}
     timeout-minutes: 60
     outputs:
       built: ${{ steps.cfg.outputs.configured }}
@@ -73,7 +73,7 @@ jobs:
         run: |
           if [ -z "$VITE_API_BASE_URL" ] || [ -z "$VITE_KEYCLOAK_URL" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::MENTOR_API_BASE_URL / MENTOR_KEYCLOAK_URL are not configured in the qa environment yet. Skipping the desktop build."
+            echo "::warning::MENTOR_API_BASE_URL / MENTOR_KEYCLOAK_URL are not configured in this environment yet. Skipping the desktop build."
             exit 0
           fi
           echo "configured=true" >> "$GITHUB_OUTPUT"
@@ -130,7 +130,7 @@ jobs:
   android:
     name: Android (arm64 APK)
     runs-on: ubuntu-latest
-    environment: qa
+    environment: ${{ github.ref_name == 'main' && 'production' || 'qa' }}
     timeout-minutes: 60
     outputs:
       built: ${{ steps.cfg.outputs.configured }}
@@ -150,7 +150,7 @@ jobs:
         run: |
           if [ -z "$VITE_API_BASE_URL" ] || [ -z "$VITE_KEYCLOAK_URL" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::MENTOR_API_BASE_URL / MENTOR_KEYCLOAK_URL are not configured in the qa environment yet. Skipping the Android build."
+            echo "::warning::MENTOR_API_BASE_URL / MENTOR_KEYCLOAK_URL are not configured in this environment yet. Skipping the Android build."
             exit 0
           fi
           echo "configured=true" >> "$GITHUB_OUTPUT"
@@ -242,7 +242,7 @@ jobs:
     # Only publish when both installers were built, so the two links always match the same commit.
     if: needs.desktop.outputs.built == 'true' && needs.android.outputs.built == 'true'
     runs-on: ubuntu-latest
-    environment: qa
+    environment: ${{ github.ref_name == 'main' && 'production' || 'qa' }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -263,7 +263,7 @@ jobs:
         run: |
           if [ -z "$AWS_ROLE_ARN" ] || [ -z "$AWS_REGION" ] || [ -z "$S3_BUCKET_LANDING" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::AWS_ROLE_ARN / AWS_REGION / S3_BUCKET_LANDING are not configured in the qa environment yet. Skipping the publish."
+            echo "::warning::AWS_ROLE_ARN / AWS_REGION / S3_BUCKET_LANDING are not configured in this environment yet. Skipping the publish."
             exit 0
           fi
           echo "configured=true" >> "$GITHUB_OUTPUT"
@@ -372,7 +372,7 @@ jobs:
             echo "$file SHA-256 OK: $actual"
           done
           {
-            echo "### Download links (latest QA build)"
+            echo "### Download links (latest ${{ github.ref_name == 'main' && 'PROD' || 'QA' }} build)"
             echo "- Windows: $base/$EXE_NAME"
             echo "- Android: $base/$APK_NAME"
             echo "- Manifest: $base/latest.json"
