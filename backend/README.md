@@ -491,7 +491,7 @@ This task provides an authenticated ping/pong scaffold, not chat, business-room 
 
 ## Payment and video scaffolds (MEN-24)
 
-`PAYMENT_PROVIDER=SIMULATED` and `VIDEO_PROVIDER=DUMMY` are the only implemented modes. Existing local `.env` files using `kushki` or `webrtc` must be updated; unsupported modes intentionally fail startup instead of silently claiming that an external provider works. Domain ports let future adapters replace these scaffolds.
+`PAYMENT_PROVIDER=SIMULATED`, `VIDEO_PROVIDER=DUMMY` and `VIDEO_PROVIDER=ZOOM` are the only implemented modes. Existing local `.env` files using `kushki` or `webrtc` must be updated; unsupported modes intentionally fail startup instead of silently claiming that an external provider works. Domain ports let future adapters replace these scaffolds.
 
 `GET /api/v1/payments/status` requires a valid Keycloak access token and returns:
 
@@ -501,7 +501,7 @@ This task provides an authenticated ping/pong scaffold, not chat, business-room 
 
 Anonymous calls return401. This read-only endpoint exposes no credentials, checkout URL or transaction. The scaffold cannot charge, refund, transfer money or approve a payment. Stripe sandbox remains the target for a later integration; setting `PAYMENT_PROVIDER=STRIPE` is rejected until that adapter is implemented.
 
-`VideoProvider.createRoom(UUID bookingId)` currently returns a deterministic dummy room with `provider=DUMMY`, `testMode=true` and `joinable=false`, without an access URL or external request. It does not grant booking/room access or create a real conference. Selecting and implementing an external provider and participant authorization are later business tasks.
+`GET /api/v1/bookings/{id}/video-room` (MEN-226) gives the two participants of a confirmed virtual booking temporary access to its room, from 10 minutes before the start to 15 minutes after the end. With `VIDEO_PROVIDER=ZOOM` it signs a Zoom Video SDK token with `ZOOM_VIDEO_SDK_KEY` and `ZOOM_VIDEO_SDK_SECRET`; Zoom has no join link, so `joinUrl` is `null` and the client joins with `sessionName` and `accessToken`. Without credentials it answers `503 VIDEO_PROVIDER_UNAVAILABLE`. With `VIDEO_PROVIDER=DUMMY` rooms are never joinable and it answers `503 ROOM_PROVISIONING`.
 
 ## Real Docker/Compose verification (MEN-25)
 
