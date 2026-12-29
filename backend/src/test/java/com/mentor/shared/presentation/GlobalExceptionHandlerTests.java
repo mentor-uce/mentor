@@ -83,7 +83,7 @@ class GlobalExceptionHandlerTests {
                         .content("{invalid-json"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 
     @Test
@@ -112,7 +112,7 @@ class GlobalExceptionHandlerTests {
         mockMvc.perform(get("/test/errors/illegal-arg"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.detail").value("Malformed or invalid request"));
     }
 

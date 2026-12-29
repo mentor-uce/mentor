@@ -53,7 +53,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           </Icon>
         </button>
 
-        <div className="desktop:hidden">
+        {/* The logo is white, so it needs the dark brand background on this white bar. */}
+        <div className="rounded-lg bg-noche px-2.5 py-1.5 desktop:hidden">
           <MentorLogo isotypeSize={28} showTagline={false} />
         </div>
 

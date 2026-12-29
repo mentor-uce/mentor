@@ -112,7 +112,7 @@ export const TutorSchedulePage: React.FC<TutorSchedulePageProps> = ({
               </p>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 mobile-sm:grid-cols-2">
             <FormField
               label="Fecha"
               type="date"

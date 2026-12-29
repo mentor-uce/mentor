@@ -69,9 +69,8 @@ export interface ResendVerificationRequest {
   email: string;
 }
 
-export interface ResendVerificationResponse {
-  message: string;
-}
+/** `POST /auth/resend-verification` answers 204 No Content (no body) */
+export type ResendVerificationResponse = void;
 
 export interface UserProfileResponse {
   id: string;
@@ -81,6 +80,14 @@ export interface UserProfileResponse {
   emailVerified: boolean;
   roles: UserRole[];
   createdAt: string;
+}
+
+/** Public data of a user (`GET /users/{id}/public-profile`): no email, bio, photo or ratings yet. */
+export interface PublicProfileResponse {
+  id: string;
+  fullName: string;
+  career: string;
+  isTutor: boolean;
 }
 
 export interface UpdateUserProfileRequest {
@@ -122,9 +129,21 @@ export async function registerStudent(
 export async function resendVerificationEmail(
   payload: ResendVerificationRequest,
 ): Promise<ResendVerificationResponse> {
-  const response = await apiClient.post<ResendVerificationResponse>(
-    '/auth/resend-verification',
-    { email: payload.email.trim() },
+  await apiClient.post('/auth/resend-verification', {
+    email: payload.email.trim(),
+  });
+}
+
+/**
+ * Fetches the public profile of any user (`GET /users/{id}/public-profile`).
+ */
+export async function getPublicProfile(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<PublicProfileResponse> {
+  const response = await apiClient.get<PublicProfileResponse>(
+    `/users/${encodeURIComponent(userId)}/public-profile`,
+    { signal },
   );
   return response.data;
 }

@@ -184,14 +184,14 @@ class ServiceEndpointsTests {
                 () -> updateUseCase.changeStatus(service.id(), "tutor-2", null, ServiceStatus.PAUSED)
         );
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
-        assertEquals("NOT_SERVICE_OWNER", forbidden.getBody().getProperties().get("code"));
+        assertEquals("FORBIDDEN", forbidden.getBody().getProperties().get("code"));
 
         ErrorResponseException missing = assertThrows(
                 ErrorResponseException.class,
                 () -> updateUseCase.changeStatus(UUID.randomUUID(), "tutor-1", null, ServiceStatus.PAUSED)
         );
         assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
-        assertEquals("SERVICE_NOT_FOUND", missing.getBody().getProperties().get("code"));
+        assertEquals("NOT_FOUND", missing.getBody().getProperties().get("code"));
         verify(repository, never()).save(any(TutorService.class));
     }
 
@@ -399,7 +399,7 @@ class ServiceEndpointsTests {
                 () -> getServiceSchedulesUseCase.execute(missingId, 0, 20)
         );
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
-        assertEquals("SERVICE_NOT_FOUND", ex.getBody().getProperties().get("code"));
+        assertEquals("NOT_FOUND", ex.getBody().getProperties().get("code"));
     }
 
     @Test

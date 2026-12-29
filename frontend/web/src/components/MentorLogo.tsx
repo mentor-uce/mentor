@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 export interface MentorLogoProps {
   /** Controls whether the tagline "Enseñar también es aprender" is rendered */
@@ -23,6 +23,9 @@ export const MentorLogo: React.FC<MentorLogoProps> = ({
   className = '',
   isotypeSize = 36,
 }) => {
+  // Unique per logo: a shared id breaks when the first logo on the page is hidden.
+  const gradientId = `mentor-student-grad-${useId().replace(/\W/g, '')}`;
+
   return (
     <div className={`inline-flex items-center gap-3 select-none ${className}`}>
       {/* Vectorized Mentor Isotype */}
@@ -36,7 +39,7 @@ export const MentorLogo: React.FC<MentorLogoProps> = ({
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="mentor-student-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#38BDF8" />
             <stop offset="100%" stopColor="#5B5CE6" />
           </linearGradient>
@@ -53,7 +56,7 @@ export const MentorLogo: React.FC<MentorLogoProps> = ({
         <circle cx="64" cy="22" r="8" fill="#38BDF8" />
         <path
           d="M 69 34 C 76 34 82 40 82 48 L 82 70 C 82 73 79 76 76 76 L 73 76 C 70 76 67 73 67 70 L 67 52 C 67 48 61 45 54 45 C 51 45 48 46 46 47 C 50 40 58 34 69 34 Z"
-          fill="url(#mentor-student-grad)"
+          fill={`url(#${gradientId})`}
         />
 
         {/* Connecting bridge uniting tutor and student */}

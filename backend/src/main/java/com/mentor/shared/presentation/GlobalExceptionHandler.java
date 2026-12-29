@@ -79,7 +79,7 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         problem.setTitle("Bad request");
         problem.setInstance(URI.create(request.getRequestURI()));
-        problem.setProperty("code", "BAD_REQUEST");
+        problem.setProperty("code", "VALIDATION_ERROR");
         return ResponseEntity.badRequest().body(problem);
     }
 
@@ -175,8 +175,8 @@ public class GlobalExceptionHandler {
 
     private static String defaultCodeForStatus(int status) {
         return switch (status) {
-            case 400 -> "BAD_REQUEST";
-            case 401 -> "UNAUTHORIZED";
+            case 400 -> "VALIDATION_ERROR";
+            case 401 -> "UNAUTHENTICATED";
             case 403 -> "FORBIDDEN";
             case 404 -> "NOT_FOUND";
             case 405 -> "METHOD_NOT_ALLOWED";

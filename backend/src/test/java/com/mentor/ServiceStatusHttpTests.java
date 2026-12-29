@@ -50,10 +50,10 @@ class ServiceStatusHttpTests {
         UUID id = insertService(tutor);
 
         assertEquals(401, patch(id, null, "{\"status\":\"PAUSED\"}").statusCode());
-        assertError(patch(id, "another-tutor", "{\"status\":\"PAUSED\"}"), 403, "NOT_SERVICE_OWNER");
-        assertError(patch(UUID.randomUUID(), tutor, "{\"status\":\"PAUSED\"}"), 404, "SERVICE_NOT_FOUND");
+        assertError(patch(id, "another-tutor", "{\"status\":\"PAUSED\"}"), 403, "FORBIDDEN");
+        assertError(patch(UUID.randomUUID(), tutor, "{\"status\":\"PAUSED\"}"), 404, "NOT_FOUND");
         assertError(patch(id, tutor, "{}"), 400, "VALIDATION_ERROR");
-        assertError(patch(id, tutor, "{\"status\":\"DELETED\"}"), 400, "BAD_REQUEST");
+        assertError(patch(id, tutor, "{\"status\":\"DELETED\"}"), 400, "VALIDATION_ERROR");
         assertTrue(isListed(id, tutor));
     }
 
