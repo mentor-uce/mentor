@@ -12,7 +12,7 @@ export const PublicTutorProfilePage: React.FC = () => {
   const profile = usePublicProfileQuery(id);
 
   const backLink = (
-    <Link to="/search" className="font-sans text-sm font-semibold text-indigo hover:underline">
+    <Link to="/search" className="inline-block py-3 -my-3 font-sans text-sm font-semibold text-indigo hover:underline">
       ← Volver a la búsqueda
     </Link>
   );
