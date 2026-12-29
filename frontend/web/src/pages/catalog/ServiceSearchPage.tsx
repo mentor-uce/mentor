@@ -98,7 +98,8 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
           />
         </aside>
 
-        <section aria-live="polite" className="space-y-4">
+        {/* min-w-0 and grid-cols-1 let long tutor names truncate instead of widening the page. */}
+        <section aria-live="polite" className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="font-heading text-sm font-bold text-noche">
               {data
@@ -159,7 +160,7 @@ export const ServiceSearchPage: React.FC<ServiceSearchPageProps> = ({ port, now 
           {data && data.content.length > 0 && (
             <>
               {/* One column until the 1280px window: at the .exe minimum width (960px) two cards are too narrow (MEN-116). */}
-              <ul className="grid gap-4 desktop:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-4 desktop:grid-cols-2">
                 {data.content.map((s) => (
                   <li key={s.id}>
                     <ServiceCard

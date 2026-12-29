@@ -17,6 +17,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-devtools": "^5.108.7",
+    "@zoom/videosdk": "^2.6.10",
     "axios": "^1.21.1",
     "keycloak-js": "^26.2.5",
     "react": "^19.0.0",

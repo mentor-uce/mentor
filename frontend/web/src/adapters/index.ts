@@ -41,4 +41,5 @@ export {
   tutorScheduleMockAdapter,
 } from './tutorScheduleMockAdapter';
 export { BookingsApiAdapter, bookingsApiAdapter } from './bookingsApiAdapter';
+export { VideoRoomApiAdapter, videoRoomApiAdapter } from './videoRoomApiAdapter';
 export { BookingsMockAdapter, bookingsMockAdapter } from './bookingsMockAdapter';
