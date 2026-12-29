@@ -4,6 +4,8 @@ import {
   activateTutorRole,
   ActivateTutorRoleResponse,
   getCurrentUserProfile,
+  getPublicProfile,
+  PublicProfileResponse,
   registerStudent,
   RegisterStudentRequest,
   RegisterStudentResponse,
@@ -85,6 +87,19 @@ export function useRegisterMutation() {
     RegisterStudentRequest
   >({
     mutationFn: registerStudent,
+  });
+}
+
+/**
+ * Loads the public profile of a user (`GET /users/{id}/public-profile`).
+ * A 404 is not retried because the user will not appear by itself.
+ */
+export function usePublicProfileQuery(userId: string | undefined) {
+  return useQuery<PublicProfileResponse, ApiGatewayError>({
+    queryKey: identityQueryKeys.publicProfile(userId ?? ''),
+    queryFn: ({ signal }) => getPublicProfile(userId as string, signal),
+    enabled: Boolean(userId),
+    retry: (count, error) => error.statusCode !== 404 && count < 1,
   });
 }
 

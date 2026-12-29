@@ -189,7 +189,13 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
               {service.title}
             </h1>
             <p className="font-sans text-sm text-slate-600">
-              {tutorName} · {service.subject}
+              <Link
+                to={`/tutors/${service.tutor.id}`}
+                className="font-semibold text-indigo hover:underline"
+              >
+                {tutorName}
+              </Link>{' '}
+              · {service.subject}
             </p>
           </div>
         </div>
