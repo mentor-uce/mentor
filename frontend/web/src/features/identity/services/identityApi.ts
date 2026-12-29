@@ -69,9 +69,8 @@ export interface ResendVerificationRequest {
   email: string;
 }
 
-export interface ResendVerificationResponse {
-  message: string;
-}
+/** `POST /auth/resend-verification` answers 204 No Content (no body) */
+export type ResendVerificationResponse = void;
 
 export interface UserProfileResponse {
   id: string;
@@ -130,11 +129,9 @@ export async function registerStudent(
 export async function resendVerificationEmail(
   payload: ResendVerificationRequest,
 ): Promise<ResendVerificationResponse> {
-  const response = await apiClient.post<ResendVerificationResponse>(
-    '/auth/resend-verification',
-    { email: payload.email.trim() },
-  );
-  return response.data;
+  await apiClient.post('/auth/resend-verification', {
+    email: payload.email.trim(),
+  });
 }
 
 /**
