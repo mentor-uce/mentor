@@ -5,6 +5,7 @@ export {
   identityQueryKeys,
   useActivateTutorRoleMutation,
   useCurrentUserQuery,
+  usePublicProfileQuery,
   useRegisterMutation,
   useResendVerificationMutation,
   useUpdateProfileMutation,

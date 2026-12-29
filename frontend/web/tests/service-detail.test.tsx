@@ -42,7 +42,11 @@ it('shows the service information and its slots, and requests the chosen one', a
   const onRequest = renderDetail(new ServiceDetailMockAdapter([VIRTUAL, IN_PERSON]), VIRTUAL.id);
 
   expect(await screen.findByRole('heading', { name: VIRTUAL.title })).toBeInTheDocument();
-  expect(screen.getByText(`${VIRTUAL.tutor.fullName} · ${VIRTUAL.subject}`)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: VIRTUAL.tutor.fullName as string })).toHaveAttribute(
+    'href',
+    `/tutors/${VIRTUAL.tutor.id}`,
+  );
+  expect(screen.getByText(new RegExp(`· ${VIRTUAL.subject}`))).toBeInTheDocument();
   expect(screen.getByText('Online')).toBeInTheDocument();
   expect(screen.getByText('60 minutos')).toBeInTheDocument();
   expect(screen.getByText('$4,00 por sesión')).toBeInTheDocument();

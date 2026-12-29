@@ -55,6 +55,30 @@ export function isNativeShell(
   );
 }
 
+/**
+ * Origin Keycloak must send the user back to after sign-in. In the browser it is the
+ * configured app URL; inside the Tauri apps it is the WebView's own origin
+ * (`http://tauri.localhost`), otherwise the login would finish in the system browser
+ * and never return to the app.
+ */
+export function resolveReturnOrigin(configuredAppUrl: string): string {
+  if (isNativeShell() && typeof window !== 'undefined') {
+    return window.location.origin;
+  }
+  return configuredAppUrl.replace(/\/+$/, '');
+}
+
+/**
+ * Where Keycloak sends the user after sign-out: the public landing in the browser, the
+ * app's own login screen inside the native shells (the landing is not part of the app).
+ */
+export function resolvePostLogoutUri(landingUrl: string): string {
+  if (isNativeShell() && typeof window !== 'undefined') {
+    return `${window.location.origin}/login`;
+  }
+  return landingUrl;
+}
+
 function hasOidcCallback(): boolean {
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);

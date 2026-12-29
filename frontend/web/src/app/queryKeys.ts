@@ -13,6 +13,8 @@ export const queryKeys = {
   identity: {
     all: ['identity'] as const,
     me: () => [...queryKeys.identity.all, 'me'] as const,
+    publicProfile: (userId: string) =>
+      [...queryKeys.identity.all, 'public-profile', userId] as const,
   },
   catalog: {
     all: ['catalog'] as const,

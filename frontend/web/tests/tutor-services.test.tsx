@@ -134,6 +134,37 @@ function renderRoutes(
   );
 }
 
+describe('MyServicesPage publish / pause switch (MEN-264)', () => {
+  it('pauses a service optimistically and shows it as paused', async () => {
+    const port = new TutorServicesMockAdapter();
+    renderRoutes('/tutor/services', port);
+
+    const toggle = await screen.findByRole('switch', { name: 'Pausar Física II · Mecánica' });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Publicar Física II · Mecánica' })).not.toBeChecked(),
+    );
+    await waitFor(async () => expect((await port.listMine())[0].status).toBe('PAUSED'));
+  });
+
+  it('rolls the switch back and warns when the API rejects the change', async () => {
+    const port = new TutorServicesMockAdapter();
+    port.setStatus = async () => {
+      throw new Error('boom');
+    };
+    renderRoutes('/tutor/services', port);
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Pausar Física II · Mecánica' }));
+
+    expect(await screen.findByText('No se pudo cambiar el estado')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Pausar Física II · Mecánica' })).toBeChecked(),
+    );
+  });
+});
+
 describe('MyServicesPage', () => {
   it('lists the services and filters them by the search text', async () => {
     renderRoutes('/tutor/services', new TutorServicesMockAdapter());

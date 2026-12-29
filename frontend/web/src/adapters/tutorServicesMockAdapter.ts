@@ -3,6 +3,7 @@ import type {
   PublicSettings,
   PublicSettingsPort,
   ServiceFormValues,
+  ServiceStatus,
   TutorServiceResponse,
   TutorServicesPort,
 } from '@/ports';
@@ -31,6 +32,7 @@ function seed(
     nextAvailableSlotAt: null,
     createdAt: `2026-12-0${n}T10:00:00Z`,
     freeSlotCount,
+    status: 'ACTIVE',
   };
 }
 
@@ -108,6 +110,7 @@ export class TutorServicesMockAdapter implements TutorServicesPort {
       nextAvailableSlotAt: null,
       createdAt: new Date().toISOString(),
       freeSlotCount: 0,
+      status: 'ACTIVE',
     };
     this.items = [created, ...this.items];
     return created;
@@ -116,6 +119,11 @@ export class TutorServicesMockAdapter implements TutorServicesPort {
   async update(serviceId: string, values: ServiceFormValues): Promise<TutorServiceResponse> {
     await this.wait();
     return this.replace({ ...this.find(serviceId), ...TutorServicesMockAdapter.fromValues(values) });
+  }
+
+  async setStatus(serviceId: string, status: ServiceStatus): Promise<TutorServiceResponse> {
+    await this.wait();
+    return this.replace({ ...this.find(serviceId), status });
   }
 
 }

@@ -21,6 +21,8 @@ import {
   getInMemoryAuthSnapshot,
   initKeycloak,
   keycloakClient,
+  resolvePostLogoutUri,
+  resolveReturnOrigin,
   syncTokensFromKeycloak,
 } from '../services';
 import {
@@ -270,7 +272,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // A sign-in started while Keycloak is still closing the session would reuse it.
     if (useAuthStore.getState().isLoggingOut) return;
     const safePath = sanitizeRedirectPath(redirectTo, '/dashboard');
-    const redirectUri = `${runtimeConfig.appUrl.replace(/\/+$/, '')}${safePath}`;
+    const redirectUri = `${resolveReturnOrigin(runtimeConfig.appUrl)}${safePath}`;
     await keycloakClient.login({ redirectUri });
   }, []);
 
@@ -282,7 +284,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Ends the Keycloak SSO session through the OIDC end-session endpoint
       // (`post_logout_redirect_uri` = public landing page). The promise can settle as soon
       // as the navigation starts, so `isLoggingOut` stays true until the page unloads.
-      await keycloakClient.logout({ redirectUri: runtimeConfig.landingUrl });
+      await keycloakClient.logout({ redirectUri: resolvePostLogoutUri(runtimeConfig.landingUrl) });
     } catch {
       // Not completed: keep the session and let the user retry instead of faking a sign-out.
       useAuthStore
