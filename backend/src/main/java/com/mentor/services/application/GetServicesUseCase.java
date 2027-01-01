@@ -51,7 +51,7 @@ public class GetServicesUseCase {
         this.clock = clock;
     }
 
-    public ServiceResponse getById(UUID id) {
+    public ServiceResponse getById(UUID id, String actorKeycloakId) {
         TutorService service = repository.findById(id)
                 .orElseThrow(() -> {
                     ProblemDetail problem = ProblemDetail.forStatusAndDetail(
@@ -59,28 +59,29 @@ public class GetServicesUseCase {
                             "Service not found"
                     );
                     problem.setTitle("Not found");
-                    problem.setProperty("code", "SERVICE_NOT_FOUND");
+                    problem.setProperty("code", "NOT_FOUND");
                     return new ErrorResponseException(HttpStatus.NOT_FOUND, problem, null);
                 });
 
         Instant now = Instant.now(clock);
-        return toResponse(service, now, true);
+        return toResponse(service, now, true, actorKeycloakId);
     }
 
     public PageDto<ServiceResponse> getMine(String tutorKeycloakId, int page, int size) {
         PageDto.validate(page, size);
         Instant now = Instant.now(clock);
         List<ServiceResponse> items = repository.findAllByTutorKeycloakId(tutorKeycloakId).stream()
-                .map(service -> toResponse(service, now, true))
+                .map(service -> toResponse(service, now, true, tutorKeycloakId))
                 .toList();
         return PageDto.of(items, page, size);
     }
 
     public PageDto<ServiceResponse> getAllActive(int page, int size) {
-        return searchActive(null, null, null, null, null, null, null, DEFAULT_SORT, page, size);
+        return searchActive(null, null, null, null, null, null, null, null, DEFAULT_SORT, page, size);
     }
 
     public PageDto<ServiceResponse> searchActive(
+            String actorKeycloakId,
             String query,
             String subject,
             String modality,
@@ -144,7 +145,7 @@ public class GetServicesUseCase {
         );
 
         List<ServiceResponse> items = repository.searchActive(criteria).stream()
-                .map(service -> toResponse(service, now, true))
+                .map(service -> toResponse(service, now, true, actorKeycloakId))
                 .sorted(buildComparator(resolvedSort))
                 .toList();
         return PageDto.of(items, page, size);
@@ -202,14 +203,21 @@ public class GetServicesUseCase {
         return COMBINING_MARKS.matcher(normalized).replaceAll("").toLowerCase(Locale.ROOT);
     }
 
-    private ServiceResponse toResponse(TutorService service, Instant now, boolean includeAvailability) {
+    private ServiceResponse toResponse(
+            TutorService service,
+            Instant now,
+            boolean includeAvailability,
+            String actorKeycloakId
+    ) {
+        // The meeting point is private: only the tutor who owns the service can see it.
+        boolean isOwner = service.tutorKeycloakId().equals(actorKeycloakId);
         String tutorFullName = resolveTutorFullName(service.tutorKeycloakId());
         if (!includeAvailability) {
-            return ServiceResponse.from(service, tutorFullName, null, 0);
+            return ServiceResponse.from(service, tutorFullName, null, 0, isOwner);
         }
         int freeSlotCount = countFreeSlots(service.id(), now);
         Instant nextSlot = findNextAvailableSlotAt(service.id(), now).orElse(null);
-        return ServiceResponse.from(service, tutorFullName, nextSlot, freeSlotCount);
+        return ServiceResponse.from(service, tutorFullName, nextSlot, freeSlotCount, isOwner);
     }
 
     private String resolveTutorFullName(String tutorKeycloakId) {

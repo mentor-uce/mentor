@@ -8,6 +8,7 @@ import com.mentor.services.application.PageDto;
 import com.mentor.services.application.ServiceResponse;
 import com.mentor.services.application.UpdateServiceUseCase;
 import com.mentor.services.domain.ServiceModality;
+import com.mentor.services.domain.ServiceStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,6 +18,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +30,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -208,14 +212,40 @@ public class ServiceController {
         );
     }
 
+    @PatchMapping("/{id}/status")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
+            summary = "Publish or pause a tutoring service",
+            description = "Changes the status of a service owned by the authenticated tutor. "
+                    + "A PAUSED service is hidden from the search and cannot be booked; existing bookings do not change."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Service status updated"),
+            @ApiResponse(responseCode = "400", description = "Missing or invalid status"),
+            @ApiResponse(responseCode = "403", description = "Only the service owner can update this service"),
+            @ApiResponse(responseCode = "404", description = "Service not found")
+    })
+    public ServiceResponse changeStatus(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChangeServiceStatusRequest request
+    ) {
+        return updateServiceUseCase.changeStatus(
+                id,
+                jwt.getSubject(),
+                extractTutorDisplayName(jwt),
+                request.status()
+        );
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Get service details by ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Service found"),
             @ApiResponse(responseCode = "404", description = "Service not found")
     })
-    public ServiceResponse getById(@PathVariable UUID id) {
-        return getServicesUseCase.getById(id);
+    public ServiceResponse getById(@PathVariable UUID id, Authentication authentication) {
+        return getServicesUseCase.getById(id, actorId(authentication));
     }
 
     @GetMapping("/{id}/schedules")
@@ -257,6 +287,7 @@ public class ServiceController {
             @ApiResponse(responseCode = "400", description = "Invalid filter, sort, or pagination parameters")
     })
     public PageDto<ServiceResponse> list(
+            Authentication authentication,
             @Parameter(description = "Free-text search across title, subject, and description")
             @RequestParam(required = false) String q,
             @Parameter(description = "Case-insensitive substring filter on subject")
@@ -277,6 +308,7 @@ public class ServiceController {
             @RequestParam(defaultValue = "20") int size
     ) {
         return getServicesUseCase.searchActive(
+                actorId(authentication),
                 q,
                 subject,
                 modality,
@@ -288,6 +320,10 @@ public class ServiceController {
                 page,
                 size
         );
+    }
+
+    private static String actorId(Authentication authentication) {
+        return authentication == null ? null : authentication.getName();
     }
 
     private static List<String> extractRoles(Authentication authentication) {
@@ -335,5 +371,10 @@ public class ServiceController {
             @Schema(example = "null", nullable = true) String meetingPoint,
             @Schema(example = "0") int hourlyPriceCents,
             @Schema(example = "45") int durationMinutes
+    ) { }
+
+    @Schema(description = "Payload to publish or pause a tutoring service")
+    public record ChangeServiceStatusRequest(
+            @Schema(example = "PAUSED") @NotNull ServiceStatus status
     ) { }
 }

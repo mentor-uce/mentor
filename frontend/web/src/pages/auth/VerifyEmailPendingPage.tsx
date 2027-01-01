@@ -84,10 +84,8 @@ export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
     resendMutation.mutate(
       { email: targetEmail },
       {
-        onSuccess: (response) => {
-          const msg =
-            response.message ||
-            `Enviamos un nuevo enlace de verificación a ${targetEmail}. Revisa también tu carpeta de correo no deseado.`;
+        onSuccess: () => {
+          const msg = `Enviamos un nuevo enlace de verificación a ${targetEmail}. Revisa también tu carpeta de correo no deseado.`;
           setResendSuccessMsg(msg);
           setSecondsLeft(cooldownSeconds);
           addNotification({
@@ -97,6 +95,8 @@ export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
           });
         },
         onError: (error) => {
+          // The API rejects a second request within 1 minute: keep the button locked
+          if (error.statusCode === 429) setSecondsLeft(cooldownSeconds);
           setResendErrorMsg(resolveResendErrorMessage(error));
         },
       },
@@ -141,6 +141,15 @@ export const VerifyEmailPendingPage: React.FC<VerifyEmailPendingPageProps> = ({
             {targetEmail}
           </p>
         </div>
+
+        {/* Shown when RequireVerified redirected here from a protected route */}
+        {searchParams.get('reason') === 'unverified' && (
+          <AlertBanner
+            variant="warning"
+            title="Verificación requerida"
+            message="Debes verificar tu correo institucional @uce.edu.ec para acceder a esta sección."
+          />
+        )}
 
         {/* Confirmation Banner after Resend */}
         {resendSuccessMsg && (

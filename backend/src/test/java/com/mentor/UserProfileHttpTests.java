@@ -5,12 +5,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class UserProfileHttpTests {
     @Autowired TestTokenIssuer tokens;
     @Autowired Environment environment;
+    @Autowired JdbcTemplate jdbc;
     private final HttpClient client = HttpClient.newHttpClient();
     private final ObjectMapper mapper = new ObjectMapper();
 
@@ -64,12 +67,41 @@ class UserProfileHttpTests {
         assertEquals(403, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
     }
 
-    private URI uri() {
-        return URI.create("http://127.0.0.1:" + environment.getRequiredProperty("local.server.port") + "/api/v1/users/me");
+    @Test void publicProfileIsReadableByAnyAuthenticatedUserWithoutTheEmail() throws Exception {
+        String id = UUID.randomUUID().toString();
+        jdbc.update("insert into mentor_users(keycloak_id,email,full_name,career,created_at) values(?,?,'Ana Tutor','Sistemas',now())",
+                id, id + "@uce.edu.ec");
+        String path = "/api/v1/users/" + id + "/public-profile";
+
+        assertEquals(401, get(path, null).statusCode());
+
+        var student = get(path, tokens.token("STUDENT"));
+        assertEquals(200, student.statusCode());
+        assertFalse(student.body().contains("@uce.edu.ec"));
+        assertEquals("Ana Tutor", mapper.readTree(student.body()).get("fullName").asString());
+        assertFalse(mapper.readTree(student.body()).get("isTutor").asBoolean());
+
+        jdbc.update("""
+                insert into mentor_services(id,tutor_keycloak_id,title,subject,description,modality,duration_minutes,created_at,updated_at)
+                values(?,?,'Calculus tutoring','Calculus','Practice session for students.','VIRTUAL',60,now(),now())
+                """, UUID.randomUUID(), id);
+        assertTrue(mapper.readTree(get(path, tokens.token("STUDENT")).body()).get("isTutor").asBoolean());
+
+        var unknown = get("/api/v1/users/" + UUID.randomUUID() + "/public-profile", tokens.token("STUDENT"));
+        assertEquals(404, unknown.statusCode());
+        assertEquals("NOT_FOUND", mapper.readTree(unknown.body()).get("code").asString());
     }
 
-    private HttpResponse<String> get(String token) throws Exception {
-        var request = HttpRequest.newBuilder(uri());
+    private URI uri() { return uri("/api/v1/users/me"); }
+
+    private URI uri(String path) {
+        return URI.create("http://127.0.0.1:" + environment.getRequiredProperty("local.server.port") + path);
+    }
+
+    private HttpResponse<String> get(String token) throws Exception { return get("/api/v1/users/me", token); }
+
+    private HttpResponse<String> get(String path, String token) throws Exception {
+        var request = HttpRequest.newBuilder(uri(path));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }

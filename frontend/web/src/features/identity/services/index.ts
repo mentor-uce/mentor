@@ -6,6 +6,8 @@ export {
   initKeycloak,
   KEYCLOAK_INIT_OPTIONS,
   keycloakClient,
+  resolvePostLogoutUri,
+  resolveReturnOrigin,
 } from './keycloakClient';
 
 export {
@@ -21,12 +23,14 @@ export type { InMemoryTokenSnapshot } from './tokenMemoryStore';
 export {
   activateTutorRole,
   getCurrentUserProfile,
+  getPublicProfile,
   registerStudent,
   resendVerificationEmail,
   updateCurrentUserProfile,
 } from './identityApi';
 export type {
   ActivateTutorRoleResponse,
+  PublicProfileResponse,
   RegisterStudentRequest,
   RegisterStudentResponse,
   ResendVerificationRequest,

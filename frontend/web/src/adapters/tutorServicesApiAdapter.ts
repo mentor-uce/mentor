@@ -4,6 +4,7 @@ import type {
   PublicSettingsPort,
   ServiceFormValues,
   ServiceModality,
+  ServiceStatus,
   TutorServiceResponse,
   TutorServicesPort,
 } from '@/ports';
@@ -24,6 +25,8 @@ interface ServiceApiDto {
   readonly durationMinutes: number;
   readonly nextAvailableSlotAt: string | null;
   readonly freeSlotCount?: number | null;
+  /** Absent on older backends, which only list active services. */
+  readonly status?: ServiceStatus | null;
   readonly createdAt: string;
 }
 
@@ -62,6 +65,7 @@ function mapService(dto: ServiceApiDto): TutorServiceResponse {
     nextAvailableSlotAt: dto.nextAvailableSlotAt,
     createdAt: dto.createdAt,
     freeSlotCount: dto.freeSlotCount ?? 0,
+    status: dto.status ?? 'ACTIVE',
   };
 }
 
@@ -80,7 +84,7 @@ function toRequestBody(values: ServiceFormValues): ServiceRequestBody {
 
 /**
  * `TutorServicesPort` over the real service endpoints: `GET /services/mine`,
- * `POST /services` and `PUT /services/{id}` (MEN-98).
+ * `POST /services`, `PUT /services/{id}` (MEN-98) and `PATCH /services/{id}/status` (MEN-264).
  */
 export class TutorServicesApiAdapter implements TutorServicesPort {
   async listMine(): Promise<TutorServiceResponse[]> {
@@ -108,6 +112,13 @@ export class TutorServicesApiAdapter implements TutorServicesPort {
       `/services/${serviceId}`,
       toRequestBody(values),
     );
+    return mapService(response.data);
+  }
+
+  async setStatus(serviceId: string, status: ServiceStatus): Promise<TutorServiceResponse> {
+    const response = await httpClient.patch<ServiceApiDto>(`/services/${serviceId}/status`, {
+      status,
+    });
     return mapService(response.data);
   }
 }

@@ -1,6 +1,36 @@
 {
   "components": {
     "schemas": {
+      "ApiProblem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "BookingResponse": {
         "properties": {
           "agreedPriceCents": {
@@ -77,6 +107,23 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ChangeServiceStatusRequest": {
+        "description": "Payload to publish or pause a tutoring service",
+        "properties": {
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "PAUSED"
+            ],
+            "example": "PAUSED",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
         "type": "object"
       },
       "CreateBookingRequest": {
@@ -166,6 +213,20 @@
           },
           "title": {
             "example": "Cálculo Diferencial - Derivadas y Límites",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FieldError": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "message": {
             "type": "string"
           }
         },
@@ -324,6 +385,35 @@
         },
         "type": "object"
       },
+      "PublicProfileResponse": {
+        "properties": {
+          "career": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isTutor": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "PublicSettingsResponse": {
+        "properties": {
+          "maxHourlyPriceCents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "paidBookingsEnabled": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "RejectBookingRequest": {
         "description": "Optional reason for rejecting a booking request",
         "properties": {
@@ -350,6 +440,14 @@
             "type": "string"
           },
           "password": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ResendRequest": {
+        "properties": {
+          "email": {
             "type": "string"
           }
         },
@@ -452,6 +550,13 @@
           "sessionPriceCents": {
             "format": "int32",
             "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "PAUSED"
+            ],
+            "type": "string"
           },
           "subject": {
             "type": "string"
@@ -569,6 +674,38 @@
           }
         },
         "type": "object"
+      },
+      "VideoRoomResponse": {
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "bookingId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "closesAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "joinUrl": {
+            "type": "string"
+          },
+          "opensAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "sessionName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -641,6 +778,38 @@
         ]
       }
     },
+    "/api/v1/auth/resend-verification": {
+      "post": {
+        "operationId": "resendVerification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Request accepted, whether or not the email is registered"
+          },
+          "400": {
+            "description": "Invalid institutional email"
+          },
+          "429": {
+            "description": "Too many requests; retry after one minute"
+          },
+          "503": {
+            "description": "Verification email service unavailable"
+          }
+        },
+        "tags": [
+          "registration-controller"
+        ]
+      }
+    },
     "/api/v1/bookings": {
       "post": {
         "description": "Creates a PENDING booking for a free service slot. A PENDING booking does not lock the slot. The Idempotency-Key header (UUID) is mandatory: repeating the same key and payload returns the same booking.",
@@ -679,9 +848,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -689,9 +858,9 @@
           },
           "403": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -699,9 +868,9 @@
           },
           "404": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -709,9 +878,9 @@
           },
           "409": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -784,9 +953,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageDtoBookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -794,9 +963,9 @@
           },
           "403": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageDtoBookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -809,6 +978,64 @@
           }
         ],
         "summary": "List my bookings",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}": {
+      "get": {
+        "description": "Returns the detail of one booking. Only its student and its tutor can read it.",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Booking detail"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "FORBIDDEN (not a participant)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a booking",
         "tags": [
           "Bookings"
         ]
@@ -851,9 +1078,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -861,9 +1088,9 @@
           },
           "403": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -871,9 +1098,9 @@
           },
           "404": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -881,9 +1108,9 @@
           },
           "409": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -929,9 +1156,9 @@
           },
           "403": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -939,9 +1166,9 @@
           },
           "404": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -949,9 +1176,9 @@
           },
           "409": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1006,9 +1233,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1016,9 +1243,9 @@
           },
           "403": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1026,9 +1253,9 @@
           },
           "404": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1036,9 +1263,9 @@
           },
           "409": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1053,6 +1280,84 @@
         "summary": "Reject a booking request (tutor)",
         "tags": [
           "Bookings"
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}/video-room": {
+      "get": {
+        "description": "Temporary access for the student and the tutor of a CONFIRMED virtual booking, from 10 minutes before the start to 15 minutes after the end. With ZOOM, joinUrl is null: join with the Zoom Video SDK using sessionName and accessToken.",
+        "operationId": "videoRoom",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRoomResponse"
+                }
+              }
+            },
+            "description": "Room ready"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "FORBIDDEN (not a participant)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "ROOM_NOT_AVAILABLE (outside the access window, in-person or not CONFIRMED)"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "ROOM_PROVISIONING or VIDEO_PROVIDER_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get access to the video room",
+        "tags": [
+          "Video"
         ]
       }
     },
@@ -1154,9 +1459,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ScheduleResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1164,9 +1469,9 @@
           },
           "403": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ScheduleResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1174,9 +1479,9 @@
           },
           "404": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ScheduleResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1184,13 +1489,13 @@
           },
           "409": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ScheduleResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
-            "description": "Schedule slot overlaps with an existing slot (SCHEDULE_OVERLAP)"
+            "description": "Schedule slot overlaps with an existing slot (SLOT_OVERLAP)"
           }
         },
         "security": [
@@ -1253,9 +1558,23 @@
             "description": "Schedule slot deleted"
           },
           "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
             "description": "Only the owner can delete this schedule slot"
           },
           "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
             "description": "Schedule slot not found"
           }
         },
@@ -1386,9 +1705,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageDtoServiceResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1477,9 +1796,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1487,9 +1806,9 @@
           },
           "403": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1582,9 +1901,9 @@
           },
           "404": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1647,9 +1966,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1657,9 +1976,9 @@
           },
           "403": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1667,9 +1986,9 @@
           },
           "404": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1677,9 +1996,9 @@
           },
           "409": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1745,9 +2064,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageDtoScheduleResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1755,9 +2074,9 @@
           },
           "404": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageDtoScheduleResponse"
+                  "$ref": "#/components/schemas/ApiProblem"
                 }
               }
             },
@@ -1765,6 +2084,84 @@
           }
         },
         "summary": "List available schedules for a service",
+        "tags": [
+          "Services"
+        ]
+      }
+    },
+    "/api/v1/services/{id}/status": {
+      "patch": {
+        "description": "Changes the status of a service owned by the authenticated tutor. A PAUSED service is hidden from the search and cannot be booked; existing bookings do not change.",
+        "operationId": "changeStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeServiceStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "Service status updated"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Missing or invalid status"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Only the service owner can update this service"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Service not found"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Publish or pause a tutoring service",
         "tags": [
           "Services"
         ]
@@ -1781,6 +2178,9 @@
                 "example": {
                   "maxHourlyPriceCents": 0,
                   "paidBookingsEnabled": false
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSettingsResponse"
                 }
               }
             },
@@ -1918,9 +2318,60 @@
           "user-profile-controller"
         ]
       }
+    },
+    "/api/v1/users/{id}/public-profile": {
+      "get": {
+        "description": "Visible to any authenticated user. Never includes the email or phone number.",
+        "operationId": "publicProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProfileResponse"
+                }
+              }
+            },
+            "description": "Public profile"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get the public profile of a user",
+        "tags": [
+          "user-profile-controller"
+        ]
+      }
     }
   },
   "tags": [
+    {
+      "description": "Access to the external video room of a booking",
+      "name": "Video"
+    },
     {
       "description": "Free tutoring session bookings (first slice)",
       "name": "Bookings"

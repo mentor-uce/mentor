@@ -206,4 +206,48 @@ describe('"Activate tutor mode" button on the profile (MEN-92 / MEN-93)', () => 
     expect(useAuthStore.getState().roles).toEqual(['STUDENT']);
     expect(keycloakClient.updateToken).not.toHaveBeenCalledWith(-1);
   });
+  const failWith = (status: number, body: unknown) => {
+    tutorRoleReply = async (config) => {
+      throw new AxiosError(
+        `Request failed with status code ${status}`,
+        status >= 500 ? AxiosError.ERR_BAD_RESPONSE : AxiosError.ERR_BAD_REQUEST,
+        config,
+        undefined,
+        json(config, status, body),
+      );
+    };
+  };
+
+  async function activateAndExpect(message: string) {
+    signIn(true, ['STUDENT']);
+    renderProfile();
+    fireEvent.click(await screen.findByRole('button', { name: 'Activar Modo Tutor' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y activar' }));
+    expect(await screen.findByText('Error al activar Modo Tutor')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText(message).length).toBeGreaterThan(0));
+    expect(useAuthStore.getState().roles).toEqual(['STUDENT']);
+  }
+
+  it('shows a friendly message when the identity service is unavailable (503)', async () => {
+    failWith(503, { code: 'KEYCLOAK_UNAVAILABLE', status: 503 });
+    await activateAndExpect(
+      'El servicio de identidad no está disponible por ahora. Inténtalo de nuevo en unos minutos.',
+    );
+  });
+
+  it('shows a friendly message when the role assignment is rejected', async () => {
+    failWith(409, { code: 'TUTOR_ROLE_ACTIVATION_FAILED', status: 409 });
+    await activateAndExpect(
+      'No pudimos asignar el rol de Tutor a tu cuenta. Inténtalo de nuevo o contacta a soporte.',
+    );
+  });
+
+  it('shows a friendly message when the server cannot be reached', async () => {
+    tutorRoleReply = async (config) => {
+      throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config);
+    };
+    await activateAndExpect(
+      'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
+    );
+  });
 });

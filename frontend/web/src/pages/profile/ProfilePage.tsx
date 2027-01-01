@@ -15,6 +15,7 @@ import {
   UserRole,
   useUpdateProfileMutation,
 } from '@/features/identity';
+import { ApiGatewayError } from '@/services/api';
 import { Spinner } from '@/shared/ui';
 import { useAppStore } from '@/store';
 
@@ -37,6 +38,29 @@ function getInitials(name: string): string {
       .map((part) => part[0]?.toUpperCase() ?? '')
       .join('') || 'U'
   );
+}
+
+/**
+ * Maps `POST /users/me/tutor-role` failures to a clear message for the user.
+ * Backend codes: ACCOUNT_NOT_VERIFIED (403), KEYCLOAK_UNAVAILABLE (503),
+ * TUTOR_ROLE_ACTIVATION_FAILED (4xx).
+ */
+export function resolveTutorActivationError(error: ApiGatewayError): string {
+  if (error.code === 'ACCOUNT_NOT_VERIFIED') {
+    return 'Verifica tu correo institucional @uce.edu.ec para activar el Modo Tutor.';
+  }
+  if (error.isNetworkError) {
+    return 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
+  }
+  // Check the specific error code before the generic 5xx fallback, otherwise a
+  // 5xx TUTOR_ROLE_ACTIVATION_FAILED is misreported as identity service downtime.
+  if (error.code === 'TUTOR_ROLE_ACTIVATION_FAILED') {
+    return 'No pudimos asignar el rol de Tutor a tu cuenta. Inténtalo de nuevo o contacta a soporte.';
+  }
+  if (error.code === 'KEYCLOAK_UNAVAILABLE' || error.statusCode >= 500) {
+    return 'El servicio de identidad no está disponible por ahora. Inténtalo de nuevo en unos minutos.';
+  }
+  return 'No se pudo activar el Modo Tutor en este momento.';
 }
 
 /**
@@ -196,12 +220,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       },
       onError: (error) => {
         setIsTutorModalOpen(false);
-        // The backend answers ACCOUNT_NOT_VERIFIED when the email is still unverified.
-        setTutorError(
-          error.code === 'ACCOUNT_NOT_VERIFIED'
-            ? 'Verifica tu correo institucional @uce.edu.ec para activar el Modo Tutor.'
-            : error.message || 'No se pudo activar el Modo Tutor en este momento.',
-        );
+        setTutorError(resolveTutorActivationError(error));
       },
     });
   };

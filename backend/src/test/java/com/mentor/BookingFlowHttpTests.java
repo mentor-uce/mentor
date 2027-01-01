@@ -190,6 +190,46 @@ class BookingFlowHttpTests {
         assertEquals(400, send("GET", "/api/v1/bookings/mine?size=101", studentToken(student), null, null).statusCode());
     }
 
+    @Test void onlyTheParticipantsCanReadTheBookingDetail() throws Exception {
+        Fixture f = fixture();
+        String student = student();
+        String bookingId = json(book(student, UUID.randomUUID(), f, null)).get("id").asString();
+        String path = "/api/v1/bookings/" + bookingId;
+
+        var asStudent = send("GET", path, studentToken(student), null, null);
+        assertEquals(200, asStudent.statusCode());
+        assertEquals(bookingId, json(asStudent).get("id").asString());
+        assertEquals(200, send("GET", path, tutorToken(f.tutor()), null, null).statusCode());
+        assertError(send("GET", path, studentToken(student()), null, null), 403, "FORBIDDEN");
+        assertError(send("GET", "/api/v1/bookings/" + UUID.randomUUID(), studentToken(student), null, null), 404, "NOT_FOUND");
+        assertEquals(401, send("GET", path, null, null, null).statusCode());
+    }
+
+    @Test void theVideoRoomIsPrivateAndOnlyOpensNearTheSession() throws Exception {
+        Fixture f = fixture();
+        String student = student();
+        String farBooking = json(book(student, UUID.randomUUID(), f, null)).get("id").asString();
+        assertEquals(200, post("/api/v1/bookings/" + farBooking + "/confirm", tutorToken(f.tutor())).statusCode());
+        String farRoom = "/api/v1/bookings/" + farBooking + "/video-room";
+
+        assertEquals(401, send("GET", farRoom, null, null, null).statusCode());
+        assertError(send("GET", farRoom, studentToken(student()), null, null), 403, "FORBIDDEN");
+        assertError(send("GET", farRoom, studentToken(student), null, null), 409, "ROOM_NOT_AVAILABLE");
+
+        UUID openBooking = UUID.randomUUID();
+        Instant now = Instant.now();
+        jdbc.update("""
+                INSERT INTO bookings (id, service_id, slot_id, student_keycloak_id, tutor_keycloak_id, starts_at, ends_at,
+                                      status, agreed_price_cents, created_at, updated_at)
+                VALUES (?, ?, NULL, ?, ?, ?, ?, 'CONFIRMED', 0, ?, ?)
+                """, openBooking, f.serviceId(), student, f.tutor(), Timestamp.from(now.plus(5, ChronoUnit.MINUTES)),
+                Timestamp.from(now.plus(65, ChronoUnit.MINUTES)), Timestamp.from(now), Timestamp.from(now));
+
+        // Tests run with VIDEO_PROVIDER=DUMMY, whose rooms are never ready.
+        assertError(send("GET", "/api/v1/bookings/" + openBooking + "/video-room", studentToken(student), null, null),
+                503, "ROOM_PROVISIONING");
+    }
+
     // -------------------------------------------------------- confirm / reject
 
     @Test void confirmingLocksTheSlotRejectsTheOtherRequestsAndBlocksNewOnes() throws Exception {

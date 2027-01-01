@@ -22,11 +22,18 @@ public class RegistrationRateLimit {
         this.redis=redis; this.limit=limit;
     }
     public void check(String remoteAddress) {
+        enforce("mentor:signup:",remoteAddress,limit,"Too many registration requests; retry after one minute");
+    }
+    /** One verification email per address and minute, whether or not the account exists. */
+    public void checkResend(String email) {
+        enforce("mentor:resend:",email,1,"Too many verification email requests; retry after one minute");
+    }
+    private void enforce(String prefix,String value,int max,String message) {
         String key;
-        try { key="mentor:signup:"+HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(remoteAddress.getBytes(StandardCharsets.UTF_8))); }
+        try { key=prefix+HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
         catch(java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
         Long count=redis.execute(COUNT,List.of(key));
         if(count==null) throw new RegistrationFailure(503,"Registration is temporarily unavailable");
-        if(count>limit) throw new RegistrationFailure(429,"Too many registration requests; retry after one minute");
+        if(count>max) throw new RegistrationFailure(429,message);
     }
 }

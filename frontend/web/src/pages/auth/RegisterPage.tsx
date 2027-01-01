@@ -325,7 +325,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
             <a
               href="/login"
               onClick={handleLoginNavigation}
-              className="font-semibold text-indigo hover:text-indigo-hover hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-cielo rounded"
+              className="inline-block py-3 -my-3 font-semibold text-indigo hover:text-indigo-hover hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-cielo rounded"
             >
               Iniciar sesión
             </a>

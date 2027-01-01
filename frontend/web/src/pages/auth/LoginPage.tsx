@@ -44,7 +44,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, sessionExpired
           {sessionExpired ? 'Tu sesión ha expirado. ' : ''}Conectando con el acceso institucional seguro…
         </p>}
         <p className="font-sans text-sm text-slate-600">¿No tienes una cuenta?{' '}
-          <a href="/register" className="font-semibold text-indigo hover:underline" onClick={event => {
+          <a href="/register" className="inline-block py-3 -my-3 font-semibold text-indigo hover:underline" onClick={event => {
             if (onNavigate) { event.preventDefault(); onNavigate('/register'); }
           }}>Crear cuenta</a>
         </p>

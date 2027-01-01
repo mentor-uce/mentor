@@ -37,7 +37,7 @@ public class DeleteScheduleUseCase {
                     "Only the schedule owner can delete this schedule"
             );
             problem.setTitle("Forbidden");
-            problem.setProperty("code", "NOT_SCHEDULE_OWNER");
+            problem.setProperty("code", "FORBIDDEN");
             throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
         }
 

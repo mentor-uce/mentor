@@ -13,6 +13,8 @@ export const queryKeys = {
   identity: {
     all: ['identity'] as const,
     me: () => [...queryKeys.identity.all, 'me'] as const,
+    publicProfile: (userId: string) =>
+      [...queryKeys.identity.all, 'public-profile', userId] as const,
   },
   catalog: {
     all: ['catalog'] as const,
@@ -48,6 +50,11 @@ export const queryKeys = {
       filters
         ? ([...queryKeys.bookings.all, 'mine', filters] as const)
         : ([...queryKeys.bookings.all, 'mine'] as const),
+  },
+  session: {
+    all: ['session'] as const,
+    booking: (bookingId: string) => [...queryKeys.session.all, 'booking', bookingId] as const,
+    room: (bookingId: string) => [...queryKeys.session.all, 'room', bookingId] as const,
   },
   realtime: {
     notifications: ['notifications'] as const,

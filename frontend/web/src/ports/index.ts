@@ -29,6 +29,7 @@ export type {
   PublicSettings,
   PublicSettingsPort,
   ServiceFormValues,
+  ServiceStatus,
   TutorServiceResponse,
   TutorServicesPort,
 } from './tutorServicesPort';
@@ -39,6 +40,12 @@ export type {
   TutorSlot,
   TutorSlotStatus,
 } from './tutorSchedulePort';
+export { VideoRoomError } from './videoRoomPort';
+export type {
+  VideoRoomErrorReason,
+  VideoRoomPort,
+  VideoRoomResponse,
+} from './videoRoomPort';
 export {
   DuplicateBookingError,
   InvalidBookingTransitionError,
